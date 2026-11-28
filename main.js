@@ -4,10 +4,9 @@
 const MAP_SIZE = 500;
 const CELL_EMPTY = 0; // 복도
 const CELL_WALL = 1;  // 벽
-const CELL_ZONE = 2;  // 지정 영역 (교실, 조직실 등)
+const CELL_ZONE = 2;  // 지정 영역
 const CELL_STAIR = 3; // 계단
 
-// 층별 데이터 구조 (초기 1층, 2층 생성)
 const floors = {
   1: createEmptyFloor(1),
   2: createEmptyFloor(2)
@@ -16,34 +15,45 @@ const floors = {
 function createEmptyFloor(floorNum) {
   return {
     floor: floorNum,
-    // 500x500 2차원 배열 (메모리 절약을 위해 1차원 Uint8Array 25만 칸 사용)
     grid: new Uint8Array(MAP_SIZE * MAP_SIZE),
-    zones: [],  // { id, name, teachers: [teacherId], center: {x, y}, cells: [idx...] }
-    stairs: []  // { id, name, targetFloor, targetStairId, center: {x, y}, cells: [idx...] }
+    zones: [],   // { id, name, teachers: [teacherId], center: {x, y}, cells: [idx...] }
+    stairs: [],  // { id, name, targetFloor, targetStairId, center: {x, y}, cells: [idx...] }
+    images: []   // { id, name, src, x, y, width, height, opacity } (격자 칸 단위 좌표/크기)
   };
 }
 
-// 선생님 데이터 (예시 초기값 + 직접 추가 가능)
 let teachers = [
   { id: "t1", name: "김철수", org: "교무기획부", officeZoneId: null },
   { id: "t2", name: "이영희", org: "과학정보부", officeZoneId: null },
   { id: "t3", name: "박민수", org: "학생생활부", officeZoneId: null }
 ];
 
-// 현재 에디터 상태
 const state = {
   currentFloor: 1,
-  mode: "PAN", // PAN(이동), WALL(벽), ZONE(영역), STAIR(계단), NAV_START, NAV_END
-  drawValue: 1, // 1: 그리기, 0: 지우기
+  mode: "PAN", // PAN, WALL, ZONE, STAIR, IMAGE_MOVE, NAV_START, NAV_END
+  drawValue: 1,
   camX: 0,
   camY: 0,
-  zoom: 12, // 한 칸당 픽셀 크기
+  zoom: 12,
   isDragging: false,
   lastMouse: { x: 0, y: 0 },
-  navStart: null, // { floor, x, y }
-  navEnd: null,   // { floor, x, y }
-  navPath: []     // [{ floor, x, y }, ...]
+  selectedImageId: null,
+  navStart: null,
+  navEnd: null,
+  navPath: []
 };
+
+// 이미지 객체 캐시 (src -> HTMLImageElement)
+const imageCache = new Map();
+function getLoadedImage(src) {
+  if (!imageCache.has(src)) {
+    const img = new Image();
+    img.onload = () => render();
+    img.src = src;
+    imageCache.set(src, img);
+  }
+  return imageCache.get(src);
+}
 
 // ============================================================================
 // 2. UI 인스턴스화 헬퍼 및 캔버스 초기화
@@ -59,22 +69,14 @@ const canvas = el("canvas", { display: "block", cursor: "grab" });
 const ctx = canvas.getContext("2d");
 document.body.appendChild(canvas);
 
-// 영역 중앙 버튼들이 올라갈 오버레이 레이어
 const overlayLayer = el("div", {
   position: "absolute", top: "0", left: "0", width: "100%", height: "100%",
   pointerEvents: "none", overflow: "hidden"
 });
 document.body.appendChild(overlayLayer);
 
-function resize() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  render();
-}
-window.addEventListener("resize", resize);
-
 // ============================================================================
-// 3. 상단 툴바 UI (100% JS 생성)
+// 3. 상단 툴바 UI
 // ============================================================================
 const toolbar = el("div", {
   position: "fixed", top: "10px", left: "10px", zIndex: "100",
@@ -83,7 +85,6 @@ const toolbar = el("div", {
 });
 document.body.appendChild(toolbar);
 
-// 층 선택 및 추가
 const floorSelect = el("select", { padding: "5px", borderRadius: "4px" });
 function updateFloorSelect() {
   floorSelect.innerHTML = "";
@@ -96,6 +97,7 @@ function updateFloorSelect() {
 }
 floorSelect.onchange = () => {
   state.currentFloor = Number(floorSelect.value);
+  state.selectedImageId = null;
   rebuildRegionsAndButtons();
   render();
 };
@@ -113,12 +115,12 @@ addFloorBtn.onclick = () => {
 toolbar.append(floorSelect, addFloorBtn);
 updateFloorSelect();
 
-// 모드 버튼 생성기
 const modes = [
   { id: "PAN", label: "✋ 이동/줌" },
   { id: "WALL", label: "🧱 벽 설정" },
   { id: "ZONE", label: "🏫 영역 설정" },
   { id: "STAIR", label: "🪜 계단 설정" },
+  { id: "IMAGE_MOVE", label: "📐 이미지 이동" },
   { id: "NAV_START", label: "🚩 출발지" },
   { id: "NAV_END", label: "🏁 도착지" }
 ];
@@ -134,13 +136,15 @@ modes.forEach(m => {
     Object.entries(modeButtons).forEach(([k, b]) => {
       b.style.background = k === m.id ? "#3b82f6" : "#334155";
     });
-    canvas.style.cursor = m.id === "PAN" ? "grab" : "crosshair";
+    canvas.style.cursor = (m.id === "PAN" || m.id === "IMAGE_MOVE") ? "grab" : "crosshair";
   };
   modeButtons[m.id] = btn;
   toolbar.appendChild(btn);
 });
 
-// 기능 팝업 열기 버튼들
+const imgBtn = el("button", { padding: "6px 10px", background: "#06b6d4", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }, "🖼️ 이미지 추가/관리");
+imgBtn.onclick = openImageModal;
+
 const teacherBtn = el("button", { padding: "6px 10px", background: "#10b981", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }, "👨‍🏫 선생님/조직실");
 teacherBtn.onclick = openTeacherModal;
 
@@ -150,15 +154,15 @@ stairLinkBtn.onclick = openStairModal;
 const findPathBtn = el("button", { padding: "6px 10px", background: "#ef4444", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }, "🧭 길찾기 실행");
 findPathBtn.onclick = runPathfinding;
 
-const ioBtn = el("button", { padding: "6px 10px", background: "#8b5cf6", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }, "💾 20분할 내보내기/수입");
-ioBtn.onclick = openExportImportModal;
+const exportBtn = el("button", { padding: "6px 10px", background: "#8b5cf6", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }, "🗺️ 맵 내보내기");
+exportBtn.onclick = openMapExportModal;
 
-toolbar.append(teacherBtn, stairLinkBtn, findPathBtn, ioBtn);
+toolbar.append(imgBtn, teacherBtn, stairLinkBtn, findPathBtn, exportBtn);
 
 // ============================================================================
 // 4. 이어진 영역 / 계단 자동 병합 (BFS) 및 중앙 버튼 생성
 // ============================================================================
-let zoneButtons = []; // 화면에 띄울 버튼 객체 리스트
+let zoneButtons = [];
 
 function rebuildRegionsAndButtons() {
   const floorData = floors[state.currentFloor];
@@ -175,7 +179,6 @@ function rebuildRegionsAndButtons() {
       const type = floorData.grid[idx];
       if (visited[idx] || (type !== CELL_ZONE && type !== CELL_STAIR)) continue;
 
-      // BFS로 상하좌우 연결된 같은 타입 칸 탐색
       const queue = [idx];
       visited[idx] = 1;
       const cells = [];
@@ -206,7 +209,6 @@ function rebuildRegionsAndButtons() {
       const center = { x: sumX / cells.length + 0.5, y: sumY / cells.length + 0.5 };
 
       if (type === CELL_ZONE) {
-        // 기존 영역과 겹치는 칸이 있으면 이름과 담당 선생님 유지
         const matched = oldZones.find(oz => oz.cells.some(c => cells.includes(c)));
         newZones.push({
           id: matched ? matched.id : `z_${state.currentFloor}_${Date.now()}_${newZones.length}`,
@@ -232,7 +234,6 @@ function rebuildRegionsAndButtons() {
   floorData.zones = newZones;
   floorData.stairs = newStairs;
 
-  // DOM 버튼 재생성
   overlayLayer.innerHTML = "";
   zoneButtons = [];
 
@@ -262,57 +263,166 @@ function rebuildRegionsAndButtons() {
 }
 
 // ============================================================================
-// 5. 캔버스 렌더링 및 마우스 인터랙션 (500x500 고속 그리기)
+// 5. 뷰포트 고정 슬롯 풀(Pool) 기반 순환 렌더링 & 이미지 레이어 출력
 // ============================================================================
+let tilePool = [];
+let poolCols = 0;
+let poolRows = 0;
+let baseCol = 0;
+let baseRow = 0;
+
+function rebuildTilePool() {
+  const z = state.zoom;
+  poolCols = Math.ceil(canvas.width / z) + 2;
+  poolRows = Math.ceil(canvas.height / z) + 2;
+  baseCol = Math.floor(state.camX / z);
+  baseRow = Math.floor(state.camY / z);
+
+  tilePool = [];
+  for (let r = 0; r < poolRows; r++) {
+    for (let c = 0; c < poolCols; c++) {
+      tilePool.push({
+        slotCol: c,
+        slotRow: r,
+        mapX: baseCol + c,
+        mapY: baseRow + r
+      });
+    }
+  }
+}
+
+function updateTilePoolWrapping() {
+  const z = state.zoom;
+  const targetBaseCol = Math.floor(state.camX / z);
+  const targetBaseRow = Math.floor(state.camY / z);
+
+  while (baseCol < targetBaseCol) {
+    for (let i = 0; i < tilePool.length; i++) {
+      if (tilePool[i].mapX === baseCol) tilePool[i].mapX += poolCols;
+    }
+    baseCol++;
+  }
+  while (baseCol > targetBaseCol) {
+    baseCol--;
+    for (let i = 0; i < tilePool.length; i++) {
+      if (tilePool[i].mapX === baseCol + poolCols) tilePool[i].mapX -= poolCols;
+    }
+  }
+
+  while (baseRow < targetBaseRow) {
+    for (let i = 0; i < tilePool.length; i++) {
+      if (tilePool[i].mapY === baseRow) tilePool[i].mapY += poolRows;
+    }
+    baseRow++;
+  }
+  while (baseRow > targetBaseRow) {
+    baseRow--;
+    for (let i = 0; i < tilePool.length; i++) {
+      if (tilePool[i].mapY === baseRow + poolRows) tilePool[i].mapY -= poolRows;
+    }
+  }
+}
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  rebuildTilePool();
+  render();
+}
+window.addEventListener("resize", resize);
+
 function render() {
-  ctx.fillStyle = "#f8fafc";
+  if (tilePool.length === 0) rebuildTilePool();
+  updateTilePoolWrapping();
+
+  ctx.fillStyle = "#0f172a";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const floorData = floors[state.currentFloor];
   const z = state.zoom;
 
-  // 화면에 보이는 격자 범위만 계산하여 렌더링 (500x500 최적화 핵심)
-  const startX = Math.max(0, Math.floor(state.camX / z));
-  const startY = Math.max(0, Math.floor(state.camY / z));
-  const endX = Math.min(MAP_SIZE, Math.ceil((state.camX + canvas.width) / z));
-  const endY = Math.min(MAP_SIZE, Math.ceil((state.camY + canvas.height) / z));
+  // 1) 화면에 보이는 슬롯 풀(tilePool)의 기본 배경 및 벽/영역/계단 그리기
+  for (let i = 0; i < tilePool.length; i++) {
+    const tile = tilePool[i];
+    const mx = tile.mapX;
+    const my = tile.mapY;
+    if (mx < 0 || mx >= MAP_SIZE || my < 0 || my >= MAP_SIZE) continue;
 
-  for (let y = startY; y < endY; y++) {
-    for (let x = startX; x < endX; x++) {
-      const val = floorData.grid[y * MAP_SIZE + x];
-      const screenX = x * z - state.camX;
-      const screenY = y * z - state.camY;
+    const screenX = mx * z - state.camX;
+    const screenY = my * z - state.camY;
+    const val = floorData.grid[my * MAP_SIZE + mx];
 
-      if (val === CELL_WALL) {
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(screenX, screenY, z, z);
-      } else if (val === CELL_ZONE) {
-        ctx.fillStyle = "#dbeafe";
-        ctx.fillRect(screenX, screenY, z, z);
-      } else if (val === CELL_STAIR) {
-        ctx.fillStyle = "#fef3c7";
-        ctx.fillRect(screenX, screenY, z, z);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(screenX, screenY, z, z);
+
+    if (val === CELL_WALL) {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(screenX, screenY, z, z);
+    } else if (val === CELL_ZONE) {
+      ctx.fillStyle = "#dbeafe";
+      ctx.fillRect(screenX, screenY, z, z);
+    } else if (val === CELL_STAIR) {
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillRect(screenX, screenY, z, z);
+    }
+  }
+
+  // 2) 지도 위 배치된 이미지 그리기 (도면 또는 아이콘)
+  if (floorData.images && floorData.images.length > 0) {
+    floorData.images.forEach(imgObj => {
+      const img = getLoadedImage(imgObj.src);
+      const sx = imgObj.x * z - state.camX;
+      const sy = imgObj.y * z - state.camY;
+      const sw = imgObj.width * z;
+      const sh = imgObj.height * z;
+
+      // 화면 밖이면 그리지 않음
+      if (sx + sw < 0 || sy + sh < 0 || sx > canvas.width || sy > canvas.height) return;
+
+      ctx.save();
+      ctx.globalAlpha = imgObj.opacity ?? 0.7;
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, sx, sy, sw, sh);
+      } else {
+        ctx.fillStyle = "rgba(6, 182, 212, 0.3)";
+        ctx.fillRect(sx, sy, sw, sh);
       }
 
-      // 줌이 일정 크기 이상일 때만 격자선 표시
-      if (z >= 6) {
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.strokeRect(screenX, screenY, z, z);
+      // 선택된 이미지 테두리 표시
+      if (state.selectedImageId === imgObj.id) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#06b6d4";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx, sy, sw, sh);
+      }
+      ctx.restore();
+    });
+  }
+
+  // 3) 격자선 그리기 (이미지 위에도 격자가 보이도록 분리)
+  if (z >= 6) {
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < tilePool.length; i++) {
+      const tile = tilePool[i];
+      if (tile.mapX < 0 || tile.mapX >= MAP_SIZE || tile.mapY < 0 || tile.mapY >= MAP_SIZE) continue;
+      ctx.strokeRect(tile.mapX * z - state.camX, tile.mapY * z - state.camY, z, z);
+    }
+  }
+
+  // 4) 길찾기 경로 및 출발/도착 마커
+  if (state.navPath.length > 0) {
+    ctx.fillStyle = "rgba(239, 68, 68, 0.75)";
+    for (let i = 0; i < state.navPath.length; i++) {
+      const p = state.navPath[i];
+      if (p.floor === state.currentFloor &&
+          p.x >= baseCol && p.x < baseCol + poolCols &&
+          p.y >= baseRow && p.y < baseRow + poolRows) {
+        ctx.fillRect(p.x * z - state.camX, p.y * z - state.camY, z, z);
       }
     }
   }
 
-  // 길찾기 경로 표시
-  if (state.navPath.length > 0) {
-    ctx.fillStyle = "rgba(239, 68, 68, 0.7)";
-    state.navPath.forEach(p => {
-      if (p.floor === state.currentFloor) {
-        ctx.fillRect(p.x * z - state.camX, p.y * z - state.camY, z, z);
-      }
-    });
-  }
-
-  // 출발지 / 도착지 마커
   if (state.navStart && state.navStart.floor === state.currentFloor) {
     ctx.fillStyle = "#16a34a";
     ctx.fillRect(state.navStart.x * z - state.camX, state.navStart.y * z - state.camY, z, z);
@@ -322,7 +432,7 @@ function render() {
     ctx.fillRect(state.navEnd.x * z - state.camX, state.navEnd.y * z - state.camY, z, z);
   }
 
-  // 영역/계단 중앙 버튼 좌표 동기화
+  // 5) 영역/계단 중앙 버튼 좌표 동기화
   zoneButtons.forEach(item => {
     const sx = item.center.x * z - state.camX;
     const sy = item.center.y * z - state.camY;
@@ -358,13 +468,24 @@ canvas.addEventListener("mousedown", e => {
   state.isDragging = true;
   state.lastMouse = { x: e.clientX, y: e.clientY };
 
+  const gx = (e.clientX + state.camX) / state.zoom;
+  const gy = (e.clientY + state.camY) / state.zoom;
+
+  if (state.mode === "IMAGE_MOVE") {
+    const imgs = floors[state.currentFloor].images;
+    // 위에서부터 클릭된 이미지 선택
+    const hit = [...imgs].reverse().find(im => gx >= im.x && gx <= im.x + im.width && gy >= im.y && gy <= im.y + im.height);
+    state.selectedImageId = hit ? hit.id : null;
+    render();
+    return;
+  }
+
   if (state.mode !== "PAN") {
-    const gx = Math.floor((e.clientX + state.camX) / state.zoom);
-    const gy = Math.floor((e.clientY + state.camY) / state.zoom);
-    if (gx >= 0 && gx < MAP_SIZE && gy >= 0 && gy < MAP_SIZE) {
-      const currVal = floors[state.currentFloor].grid[gy * MAP_SIZE + gx];
+    const cellX = Math.floor(gx);
+    const cellY = Math.floor(gy);
+    if (cellX >= 0 && cellX < MAP_SIZE && cellY >= 0 && cellY < MAP_SIZE) {
+      const currVal = floors[state.currentFloor].grid[cellY * MAP_SIZE + cellX];
       const targetType = state.mode === "WALL" ? CELL_WALL : state.mode === "ZONE" ? CELL_ZONE : CELL_STAIR;
-      // 이미 해당 속성이면 지우기(0), 아니면 칠하기(1)
       state.drawValue = (currVal === targetType) ? 0 : 1;
     }
     paintCell(e.clientX, e.clientY);
@@ -373,11 +494,22 @@ canvas.addEventListener("mousedown", e => {
 
 window.addEventListener("mousemove", e => {
   if (!state.isDragging) return;
+  const dx = e.clientX - state.lastMouse.x;
+  const dy = e.clientY - state.lastMouse.y;
+
   if (state.mode === "PAN") {
-    state.camX -= e.clientX - state.lastMouse.x;
-    state.camY -= e.clientY - state.lastMouse.y;
+    state.camX -= dx;
+    state.camY -= dy;
     state.lastMouse = { x: e.clientX, y: e.clientY };
     render();
+  } else if (state.mode === "IMAGE_MOVE" && state.selectedImageId) {
+    const imgObj = floors[state.currentFloor].images.find(im => im.id === state.selectedImageId);
+    if (imgObj) {
+      imgObj.x += dx / state.zoom;
+      imgObj.y += dy / state.zoom;
+      state.lastMouse = { x: e.clientX, y: e.clientY };
+      render();
+    }
   } else if (["WALL", "ZONE", "STAIR"].includes(state.mode)) {
     paintCell(e.clientX, e.clientY);
   }
@@ -395,14 +527,14 @@ canvas.addEventListener("wheel", e => {
   e.preventDefault();
   const prevZoom = state.zoom;
   state.zoom = Math.max(2, Math.min(40, state.zoom + (e.deltaY < 0 ? 2 : -2)));
-  // 마우스 포인터 기준 줌
   state.camX = (e.clientX + state.camX) * (state.zoom / prevZoom) - e.clientX;
   state.camY = (e.clientY + state.camY) * (state.zoom / prevZoom) - e.clientY;
+  rebuildTilePool();
   render();
 }, { passive: false });
 
 // ============================================================================
-// 6. 모달 창 생성 공통 함수
+// 6. 모달 창 공통 함수 & 이미지 추가/관리 모달
 // ============================================================================
 function createModal(title) {
   const backdrop = el("div", {
@@ -410,8 +542,8 @@ function createModal(title) {
     display: "flex", justifyContent: "center", alignItems: "center", zIndex: "200"
   });
   const box = el("div", {
-    background: "#fff", padding: "20px", borderRadius: "10px", width: "460px",
-    maxHeight: "80vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: "12px"
+    background: "#fff", padding: "20px", borderRadius: "10px", width: "480px",
+    maxHeight: "85vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: "12px"
   });
   const header = el("div", { display: "flex", justifyContent: "space-between", alignItems: "center" });
   const h3 = el("h3", {}, title);
@@ -424,17 +556,111 @@ function createModal(title) {
   return { box, close: () => backdrop.remove() };
 }
 
+function openImageModal() {
+  const { box } = createModal(`지도 위 이미지 띄우기 (${state.currentFloor}층)`);
+
+  // 1) 로컬 파일 업로드로 이미지 추가
+  const fileLabel = el("label", { fontSize: "13px", fontWeight: "bold" }, "1. 내 컴퓨터에서 이미지 선택 (도면, 안내도 등):");
+  const fileInput = el("input");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      addImageToCurrentFloor(file.name, ev.target.result);
+      renderImageList();
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // 2) 이미지 URL 주소로 추가
+  const urlLabel = el("label", { fontSize: "13px", fontWeight: "bold" }, "2. 또는 이미지 주소(URL) 입력:");
+  const urlRow = el("div", { display: "flex", gap: "6px" });
+  const urlInput = el("input", { flex: "1", padding: "6px", border: "1px solid #ccc" });
+  urlInput.placeholder = "https://example.com/floorplan.png";
+  const urlAddBtn = el("button", { padding: "6px 12px", background: "#06b6d4", color: "#fff", border: "none", cursor: "pointer" }, "띄우기");
+  urlAddBtn.onclick = () => {
+    if (!urlInput.value.trim()) return;
+    addImageToCurrentFloor("외부 이미지", urlInput.value.trim());
+    urlInput.value = "";
+    renderImageList();
+  };
+  urlRow.append(urlInput, urlAddBtn);
+
+  // 현재 층에 배치된 이미지 목록 및 크기/투명도/위치 조정
+  const listDiv = el("div", { display: "flex", flexDirection: "column", gap: "8px", marginTop: "8px" });
+
+  function addImageToCurrentFloor(name, src) {
+    // 현재 화면 중앙 격자 좌표 계산
+    const centerGX = Math.max(0, Math.floor((state.camX + canvas.width / 2) / state.zoom) - 15);
+    const centerGY = Math.max(0, Math.floor((state.camY + canvas.height / 2) / state.zoom) - 15);
+    const newImg = {
+      id: `img_${Date.now()}`,
+      name,
+      src,
+      x: centerGX,
+      y: centerGY,
+      width: 30,  // 기본 30칸 크기
+      height: 30,
+      opacity: 0.65
+    };
+    floors[state.currentFloor].images.push(newImg);
+    state.selectedImageId = newImg.id;
+    render();
+  }
+
+  function renderImageList() {
+    listDiv.innerHTML = "";
+    const imgs = floors[state.currentFloor].images;
+    if (imgs.length === 0) {
+      listDiv.appendChild(el("p", { fontSize: "13px", color: "#64748b" }, "현재 층에 띄워진 이미지가 없습니다."));
+      return;
+    }
+
+    imgs.forEach(im => {
+      const card = el("div", { border: "1px solid #cbd5e1", padding: "8px", borderRadius: "6px", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" });
+      const topRow = el("div", { display: "flex", justifyContent: "space-between", alignItems: "center" });
+      topRow.append(el("strong", {}, im.name));
+      const delBtn = el("button", { padding: "2px 6px", background: "#ef4444", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }, "삭제");
+      delBtn.onclick = () => {
+        floors[state.currentFloor].images = floors[state.currentFloor].images.filter(x => x.id !== im.id);
+        render();
+        renderImageList();
+      };
+      topRow.appendChild(delBtn);
+
+      // 크기(칸 수) 및 투명도 슬라이더/입력
+      const ctrlRow = el("div", { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" });
+      const wIn = el("input", { width: "55px", padding: "3px" }); wIn.type = "number"; wIn.value = im.width;
+      wIn.onchange = () => { im.width = Number(wIn.value) || 10; render(); };
+
+      const hIn = el("input", { width: "55px", padding: "3px" }); hIn.type = "number"; hIn.value = im.height;
+      hIn.onchange = () => { im.height = Number(hIn.value) || 10; render(); };
+
+      const opIn = el("input", { width: "80px" }); opIn.type = "range"; opIn.min = "0.1"; opIn.max = "1"; opIn.step = "0.05"; opIn.value = im.opacity;
+      opIn.oninput = () => { im.opacity = Number(opIn.value); render(); };
+
+      ctrlRow.append("가로(칸):", wIn, "세로(칸):", hIn, "투명도:", opIn);
+      card.append(topRow, ctrlRow);
+      listDiv.appendChild(card);
+    });
+  }
+
+  renderImageList();
+  box.append(fileLabel, fileInput, urlLabel, urlRow, el("hr"), el("strong", {}, "배치된 이미지 설정 (툴바 '📐 이미지 이동'으로 드래그 가능):"), listDiv);
+}
+
 // ============================================================================
-// 7. 영역 정보 창 (이름 & 담당 선생님 직접 수정)
+// 7. 영역 정보 창 / 선생님 관리 / 계단 연결 / 길찾기 (기존 기능 유지)
 // ============================================================================
 function openZoneInfoModal(zone) {
   const { box, close } = createModal("영역 상세 정보 및 수정");
-
   const nameInput = el("input", { padding: "8px", width: "100%", border: "1px solid #ccc" });
   nameInput.value = zone.name;
 
   const teacherListDiv = el("div", { display: "flex", flexDirection: "column", gap: "6px", maxHeight: "200px", overflowY: "auto", border: "1px solid #eee", padding: "8px" });
-
   teachers.forEach(t => {
     const label = el("label", { display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" });
     const chk = el("input");
@@ -455,22 +681,14 @@ function openZoneInfoModal(zone) {
     render();
     close();
   };
-
   box.append(el("label", {}, "영역 이름:"), nameInput, el("label", {}, "담당 선생님 선택:"), teacherListDiv, saveBtn);
 }
 
-// ============================================================================
-// 8. 선생님 목록 검색 / 소속 조직실 선택 / 담당 영역 지도 이동
-// ============================================================================
 function openTeacherModal() {
   const { box, close } = createModal("선생님 및 소속 조직실 관리");
-
-  // 새 선생님 추가 폼
   const addRow = el("div", { display: "flex", gap: "4px" });
-  const newName = el("input", { flex: "1", padding: "5px" });
-  newName.placeholder = "선생님 이름";
-  const newOrg = el("input", { flex: "1", padding: "5px" });
-  newOrg.placeholder = "소속 조직(부서)";
+  const newName = el("input", { flex: "1", padding: "5px" }); newName.placeholder = "선생님 이름";
+  const newOrg = el("input", { flex: "1", padding: "5px" }); newOrg.placeholder = "소속 조직(부서)";
   const addBtn = el("button", { padding: "5px 10px", cursor: "pointer" }, "추가");
   addBtn.onclick = () => {
     if (!newName.value.trim()) return;
@@ -480,18 +698,13 @@ function openTeacherModal() {
   };
   addRow.append(newName, newOrg, addBtn);
 
-  // 검색창
   const searchInput = el("input", { padding: "8px", width: "100%", border: "1px solid #ccc" });
   searchInput.placeholder = "선생님 이름으로 검색...";
-
   const listContainer = el("div", { display: "flex", flexDirection: "column", gap: "10px" });
 
-  // 모든 층의 영역 목록 수집
   function getAllZones() {
     const all = [];
-    Object.values(floors).forEach(f => {
-      f.zones.forEach(z => all.push({ floor: f.floor, ...z }));
-    });
+    Object.values(floors).forEach(f => f.zones.forEach(z => all.push({ floor: f.floor, ...z })));
     return all;
   }
 
@@ -500,51 +713,45 @@ function openTeacherModal() {
     const keyword = searchInput.value.trim();
     const allZones = getAllZones();
 
-    teachers
-      .filter(t => t.name.includes(keyword))
-      .forEach(t => {
-        const card = el("div", { border: "1px solid #cbd5e1", padding: "10px", borderRadius: "6px", display: "flex", flexDirection: "column", gap: "6px" });
-        card.appendChild(el("strong", {}, `${t.name} [${t.org}]`));
+    teachers.filter(t => t.name.includes(keyword)).forEach(t => {
+      const card = el("div", { border: "1px solid #cbd5e1", padding: "10px", borderRadius: "6px", display: "flex", flexDirection: "column", gap: "6px" });
+      card.appendChild(el("strong", {}, `${t.name} [${t.org}]`));
 
-        // 소속 조직실 선택 드롭다운
-        const officeRow = el("div", { display: "flex", alignItems: "center", gap: "6px", fontSize: "13px" });
-        const officeSelect = el("select", { padding: "4px", flex: "1" });
-        officeSelect.appendChild(el("option", {}, "-- 소속 조직실 선택 --"));
-        allZones.forEach(z => {
-          const opt = el("option", {}, `${z.floor}층 - ${z.name}`);
-          opt.value = z.id;
-          if (t.officeZoneId === z.id) opt.selected = true;
-          officeSelect.appendChild(opt);
-        });
-        officeSelect.onchange = () => { t.officeZoneId = officeSelect.value; };
-        officeRow.append("소속 조직실:", officeSelect);
-        card.appendChild(officeRow);
-
-        // 담당 영역 목록 및 지도 이동 버튼
-        const assignedZones = allZones.filter(z => z.teachers.includes(t.id));
-        const zoneLinks = el("div", { display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center", fontSize: "13px" });
-        zoneLinks.append("담당 영역: ");
-        if (assignedZones.length === 0) {
-          zoneLinks.append("없음");
-        } else {
-          assignedZones.forEach(az => {
-            const goBtn = el("button", { padding: "2px 6px", background: "#eff6ff", border: "1px solid #3b82f6", borderRadius: "4px", cursor: "pointer" }, `📍 ${az.floor}층 ${az.name}`);
-            goBtn.onclick = () => {
-              state.currentFloor = az.floor;
-              updateFloorSelect();
-              rebuildRegionsAndButtons();
-              // 해당 영역 중앙으로 카메라 이동
-              state.camX = az.center.x * state.zoom - canvas.width / 2;
-              state.camY = az.center.y * state.zoom - canvas.height / 2;
-              render();
-              close();
-            };
-            zoneLinks.appendChild(goBtn);
-          });
-        }
-        card.appendChild(zoneLinks);
-        listContainer.appendChild(card);
+      const officeRow = el("div", { display: "flex", alignItems: "center", gap: "6px", fontSize: "13px" });
+      const officeSelect = el("select", { padding: "4px", flex: "1" });
+      officeSelect.appendChild(el("option", {}, "-- 소속 조직실 선택 --"));
+      allZones.forEach(z => {
+        const opt = el("option", {}, `${z.floor}층 - ${z.name}`);
+        opt.value = z.id;
+        if (t.officeZoneId === z.id) opt.selected = true;
+        officeSelect.appendChild(opt);
       });
+      officeSelect.onchange = () => { t.officeZoneId = officeSelect.value; };
+      officeRow.append("소속 조직실:", officeSelect);
+      card.appendChild(officeRow);
+
+      const assignedZones = allZones.filter(z => z.teachers.includes(t.id));
+      const zoneLinks = el("div", { display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center", fontSize: "13px" });
+      zoneLinks.append("담당 영역: ");
+      if (assignedZones.length === 0) zoneLinks.append("없음");
+      else {
+        assignedZones.forEach(az => {
+          const goBtn = el("button", { padding: "2px 6px", background: "#eff6ff", border: "1px solid #3b82f6", borderRadius: "4px", cursor: "pointer" }, `📍 ${az.floor}층 ${az.name}`);
+          goBtn.onclick = () => {
+            state.currentFloor = az.floor;
+            updateFloorSelect();
+            rebuildRegionsAndButtons();
+            state.camX = az.center.x * state.zoom - canvas.width / 2;
+            state.camY = az.center.y * state.zoom - canvas.height / 2;
+            render();
+            close();
+          };
+          zoneLinks.appendChild(goBtn);
+        });
+      }
+      card.appendChild(zoneLinks);
+      listContainer.appendChild(card);
+    });
   }
 
   searchInput.oninput = renderTeacherList;
@@ -552,9 +759,6 @@ function openTeacherModal() {
   box.append(addRow, searchInput, listContainer);
 }
 
-// ============================================================================
-// 9. 계단 목록 및 층간 계단 연결 설정
-// ============================================================================
 function openStairModal() {
   const { box } = createModal("계단 목록 및 층간 연결");
   const allStairs = [];
@@ -582,32 +786,25 @@ function openStairModal() {
     });
 
     linkSelect.onchange = () => {
-      if (!linkSelect.value) {
-        stair.targetFloor = null; stair.targetStairId = null;
-      } else {
+      if (!linkSelect.value) { stair.targetFloor = null; stair.targetStairId = null; }
+      else {
         const [tf, tid] = linkSelect.value.split(":");
         stair.targetFloor = Number(tf);
         stair.targetStairId = tid;
       }
     };
-
     row.append(el("strong", {}, `[${floor}층 계단]`), nameInput, linkSelect);
     box.appendChild(row);
   });
 }
 
-// ============================================================================
-// 10. 다층(Multi-Floor) A* 길찾기 기능
-// ============================================================================
 function runPathfinding() {
   if (!state.navStart || !state.navEnd) {
     alert("툴바에서 '출발지'와 '도착지'를 먼저 맵에 찍어주세요.");
     return;
   }
-
   const startKey = `${state.navStart.floor},${state.navStart.x},${state.navStart.y}`;
   const endKey = `${state.navEnd.floor},${state.navEnd.x},${state.navEnd.y}`;
-
   const openSet = [{ ...state.navStart, g: 0, f: 0 }];
   const cameFrom = new Map();
   const gScore = new Map([[startKey, 0]]);
@@ -618,7 +815,6 @@ function runPathfinding() {
     const currKey = `${curr.floor},${curr.x},${curr.y}`;
 
     if (currKey === endKey) {
-      // 경로 역추적
       const path = [];
       let trace = currKey;
       while (trace) {
@@ -634,34 +830,24 @@ function runPathfinding() {
 
     const floorData = floors[curr.floor];
     const neighbors = [];
-
-    // 상하좌우 인접 칸
     const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
     for (const [dx, dy] of dirs) {
       const nx = curr.x + dx, ny = curr.y + dy;
       if (nx >= 0 && nx < MAP_SIZE && ny >= 0 && ny < MAP_SIZE) {
-        const cellType = floorData.grid[ny * MAP_SIZE + nx];
-        if (cellType !== CELL_WALL) {
+        if (floorData.grid[ny * MAP_SIZE + nx] !== CELL_WALL) {
           neighbors.push({ floor: curr.floor, x: nx, y: ny, cost: 1 });
         }
       }
     }
 
-    // 현재 칸이 연결된 계단이면 반대편 층 계단으로 순간이동 이웃 추가
     const currIdx = curr.y * MAP_SIZE + curr.x;
     if (floorData.grid[currIdx] === CELL_STAIR) {
       const stair = floorData.stairs.find(s => s.cells.includes(currIdx));
       if (stair && stair.targetFloor && stair.targetStairId) {
-        const targetFloorObj = floors[stair.targetFloor];
-        const targetStair = targetFloorObj?.stairs.find(s => s.id === stair.targetStairId);
+        const targetStair = floors[stair.targetFloor]?.stairs.find(s => s.id === stair.targetStairId);
         if (targetStair && targetStair.cells.length > 0) {
           const tIdx = targetStair.cells[0];
-          neighbors.push({
-            floor: stair.targetFloor,
-            x: tIdx % MAP_SIZE,
-            y: Math.floor(tIdx / MAP_SIZE),
-            cost: 5 // 계단 이동 가중치
-          });
+          neighbors.push({ floor: stair.targetFloor, x: tIdx % MAP_SIZE, y: Math.floor(tIdx / MAP_SIZE), cost: 5 });
         }
       }
     }
@@ -677,109 +863,97 @@ function runPathfinding() {
       }
     }
   }
-
   alert("도착지까지 갈 수 있는 경로가 없습니다.");
 }
 
 // ============================================================================
-// 11. 20분할 내보내기(Export) 및 수입(Import) 함수
+// 8. 맵 내보내기 (RLE 초경량 압축 + 코드 선언문 자동 생성) & 수입 함수
 // ============================================================================
-/**
- * 250,000칸(500x500)을 20등분하여 chunkIndex(0 ~ 19)번째 조각 문자열을 반환
- * 각 조각 크기 n = 12,500칸 (0 ~ n-1, n ~ 2n-1 ...)
- */
-function exportFloorChunk(floorNum, chunkIndex) {
-  const floorData = floors[floorNum];
-  const total = MAP_SIZE * MAP_SIZE; // 250,000
-  const n = Math.floor(total / 20);  // 12,500
-  const start = chunkIndex * n;
-  const end = chunkIndex === 19 ? total : (chunkIndex + 1) * n;
-
-  // 맵 칸 데이터를 숫자 문자열로 압축 (예: "00011200...")
-  let gridSliceStr = "";
-  for (let i = start; i < end; i++) {
-    gridSliceStr += floorData.grid[i];
-  }
-
-  const payload = {
-    floor: floorNum,
-    chunkIndex,
-    start,
-    end,
-    gridData: gridSliceStr,
-    // 0번 청크에만 영역/계단/선생님 메타데이터 포함
-    meta: chunkIndex === 0 ? {
-      zones: floorData.zones,
-      stairs: floorData.stairs,
-      teachers
-    } : null
-  };
-
-  return JSON.stringify(payload);
-}
-
-/**
- * 20분할된 청크 JSON 문자열을 다시 맵 데이터로 수입(Import)하는 함수
- */
-function importFloorChunk(jsonString) {
-  const payload = JSON.parse(jsonString);
-  const { floor, start, gridData, meta } = payload;
-
-  if (!floors[floor]) floors[floor] = createEmptyFloor(floor);
-  const floorData = floors[floor];
-
-  for (let i = 0; i < gridData.length; i++) {
-    floorData.grid[start + i] = Number(gridData[i]);
-  }
-
-  if (meta) {
-    floorData.zones = meta.zones || [];
-    floorData.stairs = meta.stairs || [];
-    if (meta.teachers) teachers = meta.teachers;
-  }
-
-  updateFloorSelect();
-  if (state.currentFloor === floor) {
-    rebuildRegionsAndButtons();
-    render();
-  }
-}
-
-// 20분할 복사/수입 UI 모달
-function openExportImportModal() {
-  const { box } = createModal(`데이터 20분할 내보내기 / 수입 (${state.currentFloor}층)`);
-
-  const chunkSelect = el("select", { padding: "6px" });
-  const n = (MAP_SIZE * MAP_SIZE) / 20;
-  for (let i = 0; i < 20; i++) {
-    const opt = el("option", {}, `조각 ${i + 1}/20 (인덱스 ${i * n} ~ ${(i + 1) * n - 1})`);
-    opt.value = i;
-    chunkSelect.appendChild(opt);
-  }
-
-  const textArea = el("textarea", { width: "100%", height: "140px", fontFamily: "monospace", fontSize: "12px" });
-
-  const btnRow = el("div", { display: "flex", gap: "8px" });
-  const exportBtn = el("button", { flex: "1", padding: "8px", background: "#2563eb", color: "#fff", border: "none", cursor: "pointer" }, "선택 조각 출력 & 복사");
-  exportBtn.onclick = () => {
-    const str = exportFloorChunk(state.currentFloor, Number(chunkSelect.value));
-    textArea.value = str;
-    navigator.clipboard?.writeText(str);
-  };
-
-  const importBtn = el("button", { flex: "1", padding: "8px", background: "#10b981", color: "#fff", border: "none", cursor: "pointer" }, "텍스트 데이터 수입하기");
-  importBtn.onclick = () => {
-    try {
-      importFloorChunk(textArea.value);
-      alert("성공적으로 수입되었습니다!");
-    } catch (e) {
-      alert("올바른 청크 JSON 데이터가 아닙니다.");
+function encodeGridRLE(uint8Arr) {
+  let res = "";
+  let count = 1;
+  for (let i = 1; i <= uint8Arr.length; i++) {
+    if (i < uint8Arr.length && uint8Arr[i] === uint8Arr[i - 1]) {
+      count++;
+    } else {
+      res += `${count}x${uint8Arr[i - 1]},`;
+      count = 1;
     }
-  };
-
-  btnRow.append(exportBtn, importBtn);
-  box.append(chunkSelect, btnRow, textArea);
+  }
+  return res.slice(0, -1);
 }
 
-// 초기 실행
+function decodeGridRLE(rleStr) {
+  const arr = new Uint8Array(MAP_SIZE * MAP_SIZE);
+  const parts = rleStr.split(",");
+  let idx = 0;
+  for (const part of parts) {
+    if (!part) continue;
+    const [cnt, val] = part.split("x").map(Number);
+    arr.fill(val, idx, idx + cnt);
+    idx += cnt;
+  }
+  return arr;
+}
+
+// 코드에 선언된 맵 데이터를 불러오는 함수
+function importMapData(savedData) {
+  if (!savedData || !savedData.floors) return;
+  Object.keys(floors).forEach(k => delete floors[k]);
+
+  Object.entries(savedData.floors).forEach(([fNum, fObj]) => {
+    floors[fNum] = {
+      floor: Number(fNum),
+      grid: decodeGridRLE(fObj.rleGrid),
+      zones: fObj.zones || [],
+      stairs: fObj.stairs || [],
+      images: fObj.images || []
+    };
+  });
+
+  if (savedData.teachers) teachers = savedData.teachers;
+  state.currentFloor = Number(Object.keys(floors)[0]) || 1;
+  updateFloorSelect();
+  rebuildRegionsAndButtons();
+  render();
+}
+
+function openMapExportModal() {
+  const { box } = createModal("🗺️ 맵 내보내기 (코드 선언용)");
+
+  const exportPayload = {
+    teachers,
+    floors: {}
+  };
+
+  Object.entries(floors).forEach(([fNum, fObj]) => {
+    exportPayload.floors[fNum] = {
+      rleGrid: encodeGridRLE(fObj.grid),
+      zones: fObj.zones,
+      stairs: fObj.stairs,
+      images: fObj.images
+    };
+  });
+
+  const codeOutput = `// mapData.js 파일에 아래 코드를 그대로 붙여넣고 저장하세요.\nconst SAVED_MAP_DATA = ${JSON.stringify(exportPayload)};`;
+
+  const desc = el("p", { fontSize: "13px", color: "#334155" }, "아래 코드를 복사하여 'mapData.js' 파일에 붙여넣으면, 깃허브에 접속할 때마다 현재 그린 지도와 이미지, 선생님 정보가 자동으로 불러와집니다.");
+  const textArea = el("textarea", { width: "100%", height: "200px", fontFamily: "monospace", fontSize: "12px", padding: "8px" });
+  textArea.value = codeOutput;
+
+  const copyBtn = el("button", { padding: "10px", background: "#8b5cf6", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontWeight: "bold" }, "📋 코드 전체 복사하기");
+  copyBtn.onclick = () => {
+    navigator.clipboard?.writeText(codeOutput);
+    copyBtn.textContent = "✅ 복사 완료! mapData.js에 붙여넣으세요";
+  };
+
+  box.append(desc, textArea, copyBtn);
+}
+
+// ============================================================================
+// 9. 초기 실행 (mapData.js에 저장된 데이터가 있으면 자동 로드)
+// ============================================================================
+if (typeof SAVED_MAP_DATA !== "undefined") {
+  importMapData(SAVED_MAP_DATA);
+}
 resize();
