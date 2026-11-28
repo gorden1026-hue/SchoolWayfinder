@@ -57,6 +57,13 @@ function getLoadedImage(src) {
   return imageCache.get(src);
 }
 
+// 저장소 최상위 폴더에 업로드된 도면 이미지 목록
+const PRESET_IMAGES = [
+  { label: "도면 1 (KakaoTalk_20261128_214224409.jpg)", path: "./KakaoTalk_20261128_214224409.jpg" },
+  { label: "도면 2 (KakaoTalk_20261128_214224409_01.jpg)", path: "./KakaoTalk_20261128_214224409_01.jpg" },
+  { label: "도면 3 (KakaoTalk_20261128_214224409_02.jpg)", path: "./KakaoTalk_20261128_214224409_02.jpg" }
+];
+
 // ============================================================================
 // 2. UI 인스턴스화 헬퍼 및 캔버스 초기화
 // ============================================================================
@@ -697,49 +704,77 @@ function createModal(title) {
 function openImageModal() {
   const { box } = createModal(`지도 위 이미지 띄우기 (${state.currentFloor}층)`);
 
-  const fileLabel = el("label", { fontSize: "13px", fontWeight: "bold" }, "1. 내 컴퓨터에서 이미지 선택 (도면, 안내도 등):");
-  const fileInput = el("input");
-  fileInput.type = "file";
-  fileInput.accept = "image/*";
-  fileInput.onchange = e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      addImageToCurrentFloor(file.name, ev.target.result);
-      renderImageList();
-    };
-    reader.readAsDataURL(file);
-  };
+  // 1) 지정된 3개의 프로젝트 이미지 중 선택하여 추가
+  const presetLabel = el("label", { fontSize: "13px", fontWeight: "bold" }, "1. 저장소 도면 이미지 선택:");
+  const presetRow = el("div", { display: "flex", gap: "6px" });
+  const presetSelect = el("select", { flex: "1", padding: "6px", border: "1px solid #cbd5e1", borderRadius: "4px" });
 
-  const urlLabel = el("label", { fontSize: "13px", fontWeight: "bold" }, "2. 또는 이미지 주소(URL) 입력:");
+  PRESET_IMAGES.forEach(item => {
+    const opt = el("option", {}, item.label);
+    opt.value = item.path;
+    presetSelect.appendChild(opt);
+  });
+
+  const presetAddBtn = el("button", {
+    padding: "6px 12px", background: "#06b6d4", color: "#fff",
+    border: "none", borderRadius: "4px", cursor: "pointer", fontWeight: "bold"
+  }, "띄우기");
+  presetAddBtn.onclick = () => {
+    const selectedOpt = PRESET_IMAGES.find(p => p.path === presetSelect.value);
+    if (!selectedOpt) return;
+    addImageToCurrentFloor(selectedOpt.label, selectedOpt.path);
+    renderImageList();
+  };
+  presetRow.append(presetSelect, presetAddBtn);
+
+  // 2) 추가 URL 직접 입력 (필요 시 사용)
+  const urlLabel = el("label", { fontSize: "13px", fontWeight: "bold" }, "2. 또는 기타 이미지 경로/URL 입력:");
   const urlRow = el("div", { display: "flex", gap: "6px" });
-  const urlInput = el("input", { flex: "1", padding: "6px", border: "1px solid #ccc" });
-  urlInput.placeholder = "https://example.com/floorplan.png";
-  const urlAddBtn = el("button", { padding: "6px 12px", background: "#06b6d4", color: "#fff", border: "none", cursor: "pointer" }, "띄우기");
+  const urlInput = el("input", { flex: "1", padding: "6px", border: "1px solid #cbd5e1", borderRadius: "4px" });
+  urlInput.placeholder = "./other_image.png";
+  const urlAddBtn = el("button", {
+    padding: "6px 12px", background: "#334155", color: "#fff",
+    border: "none", borderRadius: "4px", cursor: "pointer"
+  }, "추가");
   urlAddBtn.onclick = () => {
     if (!urlInput.value.trim()) return;
-    addImageToCurrentFloor("외부 이미지", urlInput.value.trim());
+    addImageToCurrentFloor(urlInput.value.trim(), urlInput.value.trim());
     urlInput.value = "";
     renderImageList();
   };
   urlRow.append(urlInput, urlAddBtn);
 
-  const listDiv = el("div", { display: "flex", flexDirection: "column", gap: "8px", marginTop: "8px" });
+  const listDiv = el("div", { display: "flex", flexDirection: "column", gap: "8px", marginTop: "6px" });
 
   function addImageToCurrentFloor(name, src) {
-    const centerGX = Math.max(0, Math.floor((state.camX + canvas.width / 2) / state.zoom) - 15);
-    const centerGY = Math.max(0, Math.floor((state.camY + canvas.height / 2) / state.zoom) - 15);
+    const centerGX = Math.max(0, Math.floor((state.camX + canvas.width / 2) / state.zoom) - 25);
+    const centerGY = Math.max(0, Math.floor((state.camY + canvas.height / 2) / state.zoom) - 25);
+
     const newImg = {
-      id: `img_${Date.now()}`,
+      id: `img_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       name,
       src,
       x: centerGX,
       y: centerGY,
-      width: 30,
-      height: 30,
+      width: 50,  // 기본 가로 50칸
+      height: 50, // 기본 세로 50칸
       opacity: 0.65
     };
+
+    // 이미지 원본 비율이 로드되면 세로 칸 수를 원본 비율에 맞게 자동 보정
+    const loader = getLoadedImage(src);
+    if (loader.complete && loader.naturalWidth > 0) {
+      newImg.height = Math.max(1, Math.round(newImg.width * (loader.naturalHeight / loader.naturalWidth)));
+    } else {
+      loader.addEventListener("load", () => {
+        if (loader.naturalWidth > 0) {
+          newImg.height = Math.max(1, Math.round(newImg.width * (loader.naturalHeight / loader.naturalWidth)));
+          render();
+          renderImageList();
+        }
+      }, { once: true });
+    }
+
     floors[state.currentFloor].images.push(newImg);
     state.selectedImageId = newImg.id;
     render();
@@ -753,36 +788,81 @@ function openImageModal() {
       return;
     }
 
-    imgs.forEach(im => {
-      const card = el("div", { border: "1px solid #cbd5e1", padding: "8px", borderRadius: "6px", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" });
+    imgs.forEach((im, idx) => {
+      const card = el("div", {
+        border: "1px solid #cbd5e1", background: "#f8fafc", padding: "10px",
+        borderRadius: "6px", fontSize: "13px", display: "flex", flexDirection: "column", gap: "8px"
+      });
+
+      // 상단: 이미지 이름 + 삭제 버튼
       const topRow = el("div", { display: "flex", justifyContent: "space-between", alignItems: "center" });
-      topRow.append(el("strong", {}, im.name));
-      const delBtn = el("button", { padding: "2px 6px", background: "#ef4444", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }, "삭제");
+      topRow.append(el("strong", {}, `#${idx + 1} ${im.name}`));
+      const delBtn = el("button", {
+        padding: "3px 8px", background: "#ef4444", color: "#fff",
+        border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "12px"
+      }, "삭제");
       delBtn.onclick = () => {
         floors[state.currentFloor].images = floors[state.currentFloor].images.filter(x => x.id !== im.id);
+        if (state.selectedImageId === im.id) state.selectedImageId = null;
         render();
         renderImageList();
       };
       topRow.appendChild(delBtn);
 
-      const ctrlRow = el("div", { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" });
-      const wIn = el("input", { width: "55px", padding: "3px" }); wIn.type = "number"; wIn.value = im.width;
-      wIn.onchange = () => { im.width = Number(wIn.value) || 10; render(); };
+      // 크기 조절 줄 (가로 칸 / 세로 칸 / 원본 비율 맞추기 버튼)
+      const sizeRow = el("div", { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" });
+      const wIn = el("input", { width: "60px", padding: "4px", border: "1px solid #cbd5e1", borderRadius: "4px" });
+      wIn.type = "number"; wIn.min = "1"; wIn.max = "500"; wIn.value = Math.round(im.width);
+      wIn.oninput = () => { im.width = Math.max(1, Number(wIn.value) || 1); render(); };
 
-      const hIn = el("input", { width: "55px", padding: "3px" }); hIn.type = "number"; hIn.value = im.height;
-      hIn.onchange = () => { im.height = Number(hIn.value) || 10; render(); };
+      const hIn = el("input", { width: "60px", padding: "4px", border: "1px solid #cbd5e1", borderRadius: "4px" });
+      hIn.type = "number"; hIn.min = "1"; hIn.max = "500"; hIn.value = Math.round(im.height);
+      hIn.oninput = () => { im.height = Math.max(1, Number(hIn.value) || 1); render(); };
 
-      const opIn = el("input", { width: "80px" }); opIn.type = "range"; opIn.min = "0.1"; opIn.max = "1"; opIn.step = "0.05"; opIn.value = im.opacity;
+      const ratioBtn = el("button", {
+        padding: "4px 6px", background: "#e2e8f0", border: "none",
+        borderRadius: "4px", cursor: "pointer", fontSize: "11px"
+      }, "비율 맞춤");
+      ratioBtn.onclick = () => {
+        const loaded = getLoadedImage(im.src);
+        if (loaded.complete && loaded.naturalWidth > 0) {
+          im.height = Math.max(1, Math.round(im.width * (loaded.naturalHeight / loaded.naturalWidth)));
+          hIn.value = im.height;
+          render();
+        }
+      };
+
+      sizeRow.append("가로(칸):", wIn, "세로(칸):", hIn, ratioBtn);
+
+      // 위치(X, Y) 및 투명도 조절 줄
+      const posRow = el("div", { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" });
+      const xIn = el("input", { width: "55px", padding: "4px", border: "1px solid #cbd5e1", borderRadius: "4px" });
+      xIn.type = "number"; xIn.value = Math.round(im.x);
+      xIn.oninput = () => { im.x = Number(xIn.value) || 0; render(); };
+
+      const yIn = el("input", { width: "55px", padding: "4px", border: "1px solid #cbd5e1", borderRadius: "4px" });
+      yIn.type = "number"; yIn.value = Math.round(im.y);
+      yIn.oninput = () => { im.y = Number(yIn.value) || 0; render(); };
+
+      const opIn = el("input", { width: "75px" });
+      opIn.type = "range"; opIn.min = "0.1"; opIn.max = "1"; opIn.step = "0.05"; opIn.value = im.opacity;
       opIn.oninput = () => { im.opacity = Number(opIn.value); render(); };
 
-      ctrlRow.append("가로(칸):", wIn, "세로(칸):", hIn, "투명도:", opIn);
-      card.append(topRow, ctrlRow);
+      posRow.append("X좌표:", xIn, "Y좌표:", yIn, "투명도:", opIn);
+
+      card.append(topRow, sizeRow, posRow);
       listDiv.appendChild(card);
     });
   }
 
   renderImageList();
-  box.append(fileLabel, fileInput, urlLabel, urlRow, el("hr"), el("strong", {}, "배치된 이미지 설정:"), listDiv);
+  box.append(
+    presetLabel, presetRow,
+    urlLabel, urlRow,
+    el("hr"),
+    el("strong", { fontSize: "13px" }, "현재 층에 배치된 이미지 목록 (개별 크기/위치/투명도 조정):"),
+    listDiv
+  );
 }
 
 // ============================================================================
