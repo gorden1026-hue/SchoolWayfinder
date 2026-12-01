@@ -1,7 +1,6 @@
 // ============================================================================
 // 충남삼성고등학교 지하1층(0) ~ 5층 통합 맵 데이터 및 전 층 선생님·교실 매핑 (mapData.js)
-// - N동 중앙계단(N_MID): 1층→5층으로 올라갈수록 시작·끝이 연쇄적으로 이어지는 사선 구조 반영
-// - N동 측면계단(N_SIDE): 북쪽 끝이 아닌 N동 왼쪽(동측) 측면에 수직 배치
+// - 1층 N동 피난대피도 실측 기반 근간 전면 재설계 (보이드, 복도, 4+4실 배열, 측면계단, 사선 중앙계단)
 // ============================================================================
 const SAVED_MAP_DATA = (function () {
   const SIZE = 500;
@@ -115,11 +114,11 @@ const SAVED_MAP_DATA = (function () {
   // N동 중앙계단(N_MID): 1층→5층으로 올라갈수록 시작·끝이 연쇄적으로 이어지는 사선 Y좌표
   const N_MID_STAIR_Y = {
     0: { y: 184, h: 12 }, // 지하1층
-    1: { y: 172, h: 16 }, // 1층: Y=172~188 (하단 시작)
-    2: { y: 156, h: 16 }, // 2층: Y=156~172 (1층 끝 Y=172와 맞물려 연쇄 이동)
-    3: { y: 140, h: 16 }, // 3층: Y=140~156 (2층 끝 Y=156과 맞물려 연쇄 이동)
-    4: { y: 124, h: 16 }, // 4층: Y=124~140 (3층 끝 Y=140과 맞물려 연쇄 이동)
-    5: { y: 108, h: 16 }  // 5층: Y=108~124 (4층 끝 Y=124와 맞물려 연쇄 이동)
+    1: { y: 172, h: 22 }, // 1층: Y=172~194 (하단 행정실 왼쪽에서 시작)
+    2: { y: 152, h: 20 }, // 2층: Y=152~172 (1층 끝 Y=172와 맞물려 연쇄 이동)
+    3: { y: 132, h: 20 }, // 3층: Y=132~152 (2층 끝 Y=152와 맞물려 연쇄 이동)
+    4: { y: 112, h: 20 }, // 4층: Y=112~132 (3층 끝 Y=132와 맞물려 연쇄 이동)
+    5: { y: 92,  h: 20 }  // 5층: Y=92~112  (4층 끝 Y=112와 맞물려 연쇄 이동)
   };
 
   // ==========================================================================
@@ -154,14 +153,14 @@ const SAVED_MAP_DATA = (function () {
   addRoom(floor0, "b_ahu", "B12 공조실", 268, 54, 34, 24, "bottom");
   addRoom(floor0, "b_fac", "B01~B06 시설기계·방재실", 215, 185, 78, 35, "top");
 
-  addStair(floor0, "N_SIDE", "N동 측면계단", 216, 122, 8, 14);
+  addStair(floor0, "N_SIDE", "N동 측면계단", 216, 154, 8, 14);
   addStair(floor0, "N_MID", "N동 중앙계단", 235, N_MID_STAIR_Y[0].y, 8, N_MID_STAIR_Y[0].h);
   addStair(floor0, "C_WEST", "C동 서측계단", 125, 162, 8, 7);
   addStair(floor0, "S_EAST", "서측 비상계단", 356, 114, 7, 10);
   addStair(floor0, "A_EAST", "남서측 비상계단", 356, 176, 7, 10);
 
   // ==========================================================================
-  // 1층 : 1층 피난대피도 기준 (다산홀 계단 없음, N동 측면계단 + 중앙계단 시작부)
+  // 1층 : 1층 피난대피도 실측 기반 N동 근간 전면 재설계
   // ==========================================================================
   const floor1 = {
     floor: 1,
@@ -172,64 +171,77 @@ const SAVED_MAP_DATA = (function () {
   };
   const g1 = floor1.grid;
 
-  // 1) 북측 독립 블록: 다산홀 구역 (계단 없음, 본관과 벽으로 분리)
-  strokeRect(g1, 215, 42, 62, 24);
-  addRoom(floor1, "n1_ev", "1층 EV 코어", 216, 43, 6, 22, "right");
-  addRoom(floor1, "n1_dasan", "다산홀", 224, 43, 27, 22, "bottom");
-  addRoom(floor1, "n1_prep", "1층 준비실", 252, 43, 12, 22, "bottom");
-  addRoom(floor1, "n1_dasan_wc", "다산홀 화장실", 265, 48, 11, 17, "left");
+  // 1) 북측 독립 블록: 다산홀 구역 (Y=38~65, N동 본관과 분리)
+  strokeRect(g1, 215, 38, 62, 27);
+  addStair(floor1, "N_DASAN_STAIR", "다산홀 계단", 216, 39, 6, 8);
+  addRoom(floor1, "n1_ev", "다산홀 EV(3대)", 216, 48, 6, 16, "right");
+  addRoom(floor1, "n1_dasan", "다산홀", 224, 39, 27, 25, "bottom");
+  addRoom(floor1, "n1_prep", "다산홀 준비실", 252, 39, 12, 25, "bottom");
+  addRoom(floor1, "n1_dasan_wc", "다산홀 화장실", 265, 45, 11, 19, "left");
 
-  // 2) N동 본관 (X=215~263, Y=70~205)
+  // 2) N동 본관 외벽 (X=215~263, Y=70~205)
   strokeRect(g1, 215, 70, 48, 135);
-  fillRect(g1, 235, 96, 8, 12, WALL);
-  fillRect(g1, 235, 138, 8, 14, WALL);
+  // N동 북측 주출입구(Y=70) 및 남측 출입구(Y=204) 개방
+  g1[70 * SIZE + 231] = EMPTY; g1[70 * SIZE + 232] = EMPTY;
+  g1[70 * SIZE + 244] = EMPTY; g1[70 * SIZE + 245] = EMPTY;
+  g1[204 * SIZE + 231] = EMPTY; g1[204 * SIZE + 232] = EMPTY;
+  g1[204 * SIZE + 244] = EMPTY; g1[204 * SIZE + 245] = EMPTY;
 
-  // N동 왼쪽 열(동측, 측면계단은 X=216~223, Y=122~136 측면에 배치)
-  addRoom(floor1, "n105", "N105 학교운영위원회실", 216, 74, 15, 22, "right");
-  addRoom(floor1, "n1_cafe", "소통카페", 216, 98, 15, 22, "right");
-  addStair(floor1, "N_SIDE", "N동 측면계단", 216, 122, 8, 14);
-  addRoom(floor1, "n1_guard", "당직실", 216, 138, 15, 16, "right");
-  addRoom(floor1, "n1_store", "1층 N동 창고", 216, 155, 15, 16, "right");
-  addRoom(floor1, "n1_l_wc", "1층 N동 남측화장실", 216, 173, 15, 20, "right");
+  // N동 중앙 보이드(X표시 공간 2개: Y=96~110, Y=126~140) — 양옆 복도는 통행 가능(EMPTY)
+  fillRect(g1, 234, 96, 10, 14, WALL);
+  fillRect(g1, 234, 126, 10, 14, WALL);
 
-  // N동 오른쪽 열(서측)
-  addRoom(floor1, "n104", "N104 입학홍보부", 247, 74, 15, 22, "left");
-  addRoom(floor1, "n103", "N103 법인실", 247, 108, 15, 22, "left");
-  addRoom(floor1, "n102", "N102 이사장실", 247, 131, 15, 18, "left");
-  addRoom(floor1, "n101", "N101 행정실", 247, 168, 15, 28, "left");
+  // N동 왼쪽 열(동측 외벽, 위→아래): N105 학교운영위원회실 -> 소통카페 -> 당직실 -> 창고 -> 측면 EV·계단
+  addRoom(floor1, "n105", "N105 학교운영위원회실", 216, 74, 14, 20, "right");
+  addRoom(floor1, "n1_cafe", "소통카페", 216, 98, 14, 18, "right");
+  // (Y=116~121: 왼쪽 외부 비상구 통로)
+  g1[118 * SIZE + 215] = EMPTY; g1[119 * SIZE + 215] = EMPTY;
+  addRoom(floor1, "n1_guard", "당직실", 216, 122, 14, 15, "right");
+  addRoom(floor1, "n1_store", "1층 N동 창고", 216, 138, 14, 14, "right");
+  addRoom(floor1, "n1_side_ev", "1층 N동 측면 EV", 216, 153, 8, 7, "right");
+  addStair(floor1, "N_SIDE", "N동 측면계단", 216, 161, 8, 14);
 
-  // N동 중앙계단 (1층 구간: Y=172~188, X=235~242)
+  // N동 오른쪽 열(서측 외벽, 위→아래): N104 입학홍보부 -> (S동 통로) -> N103 법인실 -> N102 이사장실 -> (A동 통로·화장실) -> N101 행정실
+  addRoom(floor1, "n104", "N104 입학홍보부", 248, 74, 14, 22, "left");
+  // (Y=97~107: S동 연결 복도 구간)
+  addRoom(floor1, "n103", "N103 법인실", 248, 108, 14, 20, "left");
+  addRoom(floor1, "n102", "N102 이사장실", 248, 129, 14, 18, "left");
+  // (Y=148~155: A동 연결 복도 구간)
+  addRoom(floor1, "n1_r_wc", "1층 N동 화장실(남/여)", 248, 156, 14, 14, "left");
+  addRoom(floor1, "n101", "N101 행정실", 248, 172, 14, 26, "left");
+
+  // N동 중앙계단 (1층 시작부: 행정실 왼쪽 N동 X좌표 정중앙 X=235~242, Y=172~194)
   addStair(floor1, "N_MID", "N동 중앙계단", 235, N_MID_STAIR_Y[1].y, 8, N_MID_STAIR_Y[1].h);
 
-  // 3) S동 1층
-  strokeRect(g1, 263, 110, 97, 38);
-  for (let y = 125; y <= 132; y++) g1[y * SIZE + 263] = EMPTY;
-  addRoom(floor1, "s1_wc", "1층 S동 화장실", 265, 111, 14, 13, "bottom");
-  addRoom(floor1, "s108", "S108 실험실", 284, 111, 20, 13, "bottom");
-  addRoom(floor1, "s106", "첨단과학연구실", 305, 111, 28, 13, "bottom");
-  addRoom(floor1, "s105", "S105 강의실", 338, 111, 15, 13, "bottom");
-  addStair(floor1, "S_EAST", "S동 동측계단", 354, 111, 5, 13);
+  // 3) S동 1층 (N104와 N103 사이 복도 높이에 연결)
+  strokeRect(g1, 263, 98, 97, 38);
+  for (let y = 113; y <= 120; y++) g1[y * SIZE + 263] = EMPTY;
+  addRoom(floor1, "s1_wc", "1층 S동 화장실", 265, 99, 14, 13, "bottom");
+  addRoom(floor1, "s108", "S108 실험실", 284, 99, 20, 13, "bottom");
+  addRoom(floor1, "s106", "첨단과학연구실", 305, 99, 28, 13, "bottom");
+  addRoom(floor1, "s105", "S105 강의실", 338, 99, 15, 13, "bottom");
+  addStair(floor1, "S_EAST", "S동 동측계단", 354, 99, 5, 13);
 
-  addRoom(floor1, "s101", "S101 화학실험실", 276, 132, 22, 15, "top");
-  addRoom(floor1, "s102", "S102 실험준비실", 299, 132, 12, 15, "top");
-  addRoom(floor1, "s103", "S103 생물실험실", 312, 132, 24, 15, "top");
-  addRoom(floor1, "s104", "S104 프로젝트실험실", 337, 132, 22, 15, "top");
+  addRoom(floor1, "s101", "S101 화학실험실", 276, 120, 22, 15, "top");
+  addRoom(floor1, "s102", "S102 실험준비실", 299, 120, 12, 15, "top");
+  addRoom(floor1, "s103", "S103 생물실험실", 312, 120, 24, 15, "top");
+  addRoom(floor1, "s104", "S104 프로젝트실험실", 337, 120, 22, 15, "top");
 
-  // 4) A동 1층
-  strokeRect(g1, 263, 175, 97, 38);
-  for (let y = 190; y <= 197; y++) g1[y * SIZE + 263] = EMPTY;
-  addRoom(floor1, "a1_wc", "1층 A동 화장실", 265, 176, 14, 13, "bottom");
-  addRoom(floor1, "a107", "A107 창의융합실", 284, 176, 36, 13, "bottom");
-  addRoom(floor1, "a106", "A106 강의실", 335, 176, 18, 13, "bottom");
-  addStair(floor1, "A_EAST", "A동 동측계단", 354, 176, 5, 13);
+  // 4) A동 1층 (N102와 N101 사이 복도 높이에 연결)
+  strokeRect(g1, 263, 150, 97, 38);
+  for (let y = 165; y <= 172; y++) g1[y * SIZE + 263] = EMPTY;
+  addRoom(floor1, "a1_wc", "1층 A동 화장실", 265, 151, 14, 13, "bottom");
+  addRoom(floor1, "a107", "A107 창의융합실", 284, 151, 36, 13, "bottom");
+  addRoom(floor1, "a106", "A106 강의실", 335, 151, 18, 13, "bottom");
+  addStair(floor1, "A_EAST", "A동 동측계단", 354, 151, 5, 13);
 
-  addRoom(floor1, "a101", "A101 강의실", 276, 197, 18, 15, "top");
-  addRoom(floor1, "a102", "A102 강의실", 295, 197, 14, 15, "top");
-  addRoom(floor1, "a103", "A103 강의실", 310, 197, 18, 15, "top");
-  addRoom(floor1, "a104", "A104 강의실", 329, 197, 14, 15, "top");
-  addRoom(floor1, "a105", "A105 강의실", 344, 197, 15, 15, "top");
+  addRoom(floor1, "a101", "A101 강의실", 276, 172, 18, 15, "top");
+  addRoom(floor1, "a102", "A102 강의실", 295, 172, 14, 15, "top");
+  addRoom(floor1, "a103", "A103 강의실", 310, 172, 18, 15, "top");
+  addRoom(floor1, "a104", "A104 강의실", 329, 172, 14, 15, "top");
+  addRoom(floor1, "a105", "A105 강의실", 344, 172, 15, 15, "top");
 
-  // 5) C동 1층 (갤럭시홀 구역)
+  // 5) C동 1층 (갤럭시홀 구역, X=72~215, Y=162~216)
   strokeRect(g1, 72, 162, 143, 54);
   for (let y = 186; y <= 192; y++) g1[y * SIZE + 215] = EMPTY;
 
@@ -247,7 +259,7 @@ const SAVED_MAP_DATA = (function () {
   addRoom(floor1, "c1_store", "1층 C동 창고", 126, 201, 16, 14, "right");
   addRoom(floor1, "c105", "C105 보건실", 178, 199, 22, 16, "top");
 
-  // 6) 1층 외부 시설
+  // 6) 1층 외부 시설 (충무관, 대운동장, 인재관)
   addRoom(floor1, "gym", "충무관 (체육관)", 215, 225, 60, 62, "top");
   addRoom(floor1, "field", "대운동장 (트랙/구기장)", 108, 250, 84, 160, "top");
   addRoom(floor1, "dorm", "인재관 (기숙사)", 98, 75, 86, 82, "bottom");
@@ -255,7 +267,7 @@ const SAVED_MAP_DATA = (function () {
   // ==========================================================================
   // 2층, 3층, 4층 생성 함수
   // - N동 중앙계단(N_MID): 층마다 Y좌표가 한 구간씩 올라가며 사선 연쇄 배치
-  // - N동 측면계단(N_SIDE): N동 왼쪽 측면(X=216~223, Y=122~136)에 수직 배치
+  // - N동 측면계단(N_SIDE): N동 왼쪽 측면(X=216~223, Y=161~175)에 수직 정렬
   // ==========================================================================
   function buildUpperMainFloor(floorNum) {
     const f = {
@@ -272,10 +284,8 @@ const SAVED_MAP_DATA = (function () {
     strokeRect(g, 215, 52, 48, 19);
     g[70 * SIZE + 238] = EMPTY; g[70 * SIZE + 239] = EMPTY;
 
-    // 남쪽 홀(다산관) - 북측 끝에는 계단 없음
     addRoom(f, "n_south", `${floorNum}층 다산관(남쪽홀)`, 216, 53, 46, 17, "bottom");
 
-    // N동 오른쪽 열(서측)
     const nNames = {
       2: ["N206 강의실", "N205 교육과정센터", "N204 교무실", "N203 세미나실", "N202 진로연구부", "N201 두리실(상담실)"],
       3: ["N306 해외진학상담실", "N305 교무운영부·교감실", "N304 빈 강의실", "N303 학사지원팀", "N302 연구실", "N301 연구실"],
@@ -289,16 +299,16 @@ const SAVED_MAP_DATA = (function () {
     addRoom(f, `n${p}02`, nNames[4], 248, 160, 14, 15, "left");
     addRoom(f, `n${p}01`, nNames[5], 248, 176, 14, 18, "left");
 
-    // N동 왼쪽 열(동측) + N동 측면계단(X=216~223, Y=122~136)
+    // N동 왼쪽 열(동측) + N동 측면계단(1층 측면계단과 수직 정렬)
     addRoom(f, "n_l1", `${floorNum}층 N동 창고`, 216, 72, 14, 14, "right");
     addRoom(f, "n_l2", `${floorNum}층 N동 화장실(북)`, 216, 87, 14, 14, "right");
-    addRoom(f, "n_l3", `${floorNum}층 홈베이스(북)`, 216, 102, 14, 19, "right");
-    addStair(f, "N_SIDE", "N동 측면계단", 216, 122, 8, 14);
-    addRoom(f, "n_l4", `${floorNum}층 N동 화장실(남)`, 216, 138, 14, 15, "right");
-    addRoom(f, "n_l5", `${floorNum}층 홈베이스(남)`, 216, 155, 14, 24, "right");
-    addRoom(f, "n_l6", `${floorNum}층 N동 회의실`, 216, 181, 14, 21, "right");
+    addRoom(f, "n_l3", `${floorNum}층 홈베이스(북)`, 216, 102, 14, 20, "right");
+    addRoom(f, "n_l4", `${floorNum}층 N동 화장실(남)`, 216, 123, 14, 15, "right");
+    addRoom(f, "n_l5", `${floorNum}층 홈베이스(남)`, 216, 139, 14, 20, "right");
+    addStair(f, "N_SIDE", "N동 측면계단", 216, 161, 8, 14);
+    addRoom(f, "n_l6", `${floorNum}층 N동 회의실`, 216, 177, 14, 25, "right");
 
-    // N동 중앙계단 (층별로 시작·끝이 연쇄적으로 이어지는 사선 위치)
+    // N동 중앙계단 (사선 연쇄 이동)
     const midSt = N_MID_STAIR_Y[floorNum];
     addStair(f, "N_MID", "N동 중앙계단", 235, midSt.y, 8, midSt.h);
 
@@ -418,10 +428,10 @@ const SAVED_MAP_DATA = (function () {
 
   addRoom(floor5, "n505", "N505 강의실", 216, 86, 14, 16, "right");
   addRoom(floor5, "n504", "N504 강의실", 216, 104, 14, 16, "right");
-  addStair(floor5, "N_SIDE", "N동 측면계단", 216, 122, 8, 14);
-  addRoom(floor5, "n5_wc", "5층 N동 화장실", 216, 138, 14, 14, "right");
-  addRoom(floor5, "n503", "N503 예체과연구실", 216, 154, 14, 16, "right");
-  addRoom(floor5, "n502", "N502 디자인실", 216, 171, 14, 15, "right");
+  addRoom(floor5, "n5_wc", "5층 N동 화장실", 216, 122, 14, 14, "right");
+  addRoom(floor5, "n503", "N503 예체과연구실", 216, 138, 14, 21, "right");
+  addStair(floor5, "N_SIDE", "N동 측면계단", 216, 161, 8, 14);
+  addRoom(floor5, "n502", "N502 디자인실", 216, 176, 14, 11, "right");
   addRoom(floor5, "n501", "N501 미술실", 216, 188, 22, 16, "top");
 
   addStair(floor5, "N_MID", "N동 중앙계단", 235, N_MID_STAIR_Y[5].y, 8, N_MID_STAIR_Y[5].h);
@@ -431,7 +441,7 @@ const SAVED_MAP_DATA = (function () {
   addRoom(floor5, "roof_c", "C동 4층 옥상", 95, 168, 119, 47, "right");
 
   // ==========================================================================
-  // 지하1층(0) ~ 5층 계단 자동 층간 연결 (N_MID 사선 연쇄 + N_SIDE 수직 연결)
+  // 지하1층(0) ~ 5층 계단 자동 층간 연결
   // ==========================================================================
   const allFloors = [floor0, floor1, floor2, floor3, floor4, floor5];
   for (let i = 0; i < allFloors.length; i++) {
