@@ -1,5 +1,5 @@
 // ============================================================================
-// 충남삼성고등학교 지하1층(0) ~ 5층 통합 맵 데이터 및 선생님·교실 매핑 (mapData.js)
+// 충남삼성고등학교 지하1층(0) ~ 5층 통합 맵 데이터 및 전 층 선생님·교실 매핑 (mapData.js)
 // ============================================================================
 const SAVED_MAP_DATA = (function () {
   const SIZE = 500;
@@ -111,46 +111,30 @@ const SAVED_MAP_DATA = (function () {
   }
 
   // ==========================================================================
-  // 0층 (지하 1층) : KakaoTalk_20261130_160719478.jpg 반영
+  // 0층 (지하 1층)
   // ==========================================================================
   const floor0 = {
     floor: 0,
     grid: makeGrid(),
     zones: [],
     stairs: [],
-    images: [
-      {
-        id: "img_plan_b1",
-        name: "지하 피난대피도",
-        src: "./KakaoTalk_20261130_160719478.jpg",
-        x: 68,
-        y: 35,
-        width: 305,
-        height: 215,
-        opacity: 0.45
-      }
-    ]
+    images: []
   };
   const g0 = floor0.grid;
-
-  // 지하 전체 외곽 외벽 (X=92~365, Y=52~222)
   strokeRect(g0, 92, 52, 273, 170);
 
-  // 지하 중앙 N동 실습실 블록 (NB01 ~ NB05)
   addRoom(floor0, "nb04", "NB04 (창의공학실)", 225, 114, 18, 16, "bottom");
   addRoom(floor0, "nb03", "NB03 (융합기술실)", 244, 114, 18, 16, "bottom");
   addRoom(floor0, "nb05", "NB05 (공작기계실습실)", 225, 131, 18, 16, "left");
   addRoom(floor0, "nb02", "NB02 (가정실습실)", 244, 131, 18, 28, "right");
   addRoom(floor0, "nb01", "NB01 (FAB LAB)", 225, 152, 18, 16, "bottom");
 
-  // 지하 동측(왼쪽) C동 동아리실·갤러리·체육실 (CB01~CB12)
   addRoom(floor0, "cb_gym", "지하 다목적체육실", 112, 170, 22, 26, "right");
   addRoom(floor0, "cb_gal", "CNSA Gallery", 112, 198, 28, 22, "top");
   addRoom(floor0, "cb03", "CB03~06 동아리실", 142, 198, 36, 22, "top");
   addRoom(floor0, "cb07", "CB07~09 동아리실", 179, 198, 24, 22, "top");
   addRoom(floor0, "cb10", "CB10~12 동아리실", 179, 174, 24, 22, "left");
 
-  // 지하 주차장 A존(북동측) / B존(북서측) 및 기계·전기실
   addRoom(floor0, "park_a", "주차A존 (지하주차장)", 142, 85, 76, 75, "bottom");
   addRoom(floor0, "park_b", "주차B존 (지하주차장)", 272, 85, 82, 82, "bottom");
   addRoom(floor0, "b_elec", "B21 전기실 / 비상발전기실", 142, 54, 42, 24, "bottom");
@@ -158,7 +142,6 @@ const SAVED_MAP_DATA = (function () {
   addRoom(floor0, "b_ahu", "B12 공조실", 268, 54, 34, 24, "bottom");
   addRoom(floor0, "b_fac", "B01~B06 시설기계·방재실", 215, 185, 78, 35, "top");
 
-  // 지하 계단 (1층과 연결)
   addStair(floor0, "N_NORTH", "N동 북측계단", 232, 62, 8, 7);
   addStair(floor0, "N_MID", "N동 중앙계단", 225, 148, 8, 4);
   addStair(floor0, "C_WEST", "C동 서측계단", 125, 162, 8, 7);
@@ -166,39 +149,102 @@ const SAVED_MAP_DATA = (function () {
   addStair(floor0, "A_EAST", "남서측 비상계단", 356, 176, 7, 10);
 
   // ==========================================================================
-  // 1~4층 본관 표준 절단면 생성 함수 (2층 최신 도면 반영)
+  // 1층 : 본관 1층 + 충무관(체육관) + 대운동장 + 인재관(기숙사)
   // ==========================================================================
-  function buildStandardMainBuilding(floorNum) {
-    const planImgSrc = floorNum === 2
-      ? "./KakaoTalk_20261130_160719478_01.jpg"
-      : "./KakaoTalk_20261128_214224409_01.jpg";
+  const floor1 = {
+    floor: 1,
+    grid: makeGrid(),
+    zones: [],
+    stairs: [],
+    images: []
+  };
+  const g1 = floor1.grid;
 
+  // N동 1층
+  strokeRect(g1, 215, 70, 48, 135);
+  strokeRect(g1, 215, 52, 48, 19);
+  g1[70 * SIZE + 238] = EMPTY; g1[70 * SIZE + 239] = EMPTY;
+  fillRect(g1, 234, 92, 10, 14, WALL);
+  fillRect(g1, 234, 120, 10, 18, WALL);
+  fillRect(g1, 234, 152, 10, 18, WALL);
+
+  addRoom(floor1, "n106", "N106 다움 카페", 216, 53, 30, 17, "bottom");
+  addRoom(floor1, "n1_prep", "1층 준비실", 248, 53, 14, 17, "bottom");
+  addRoom(floor1, "n104", "N104 과학기술과 사무실", 248, 86, 14, 20, "left");
+  addRoom(floor1, "n103", "N103 법인사무국", 248, 114, 14, 20, "left");
+  addRoom(floor1, "n102", "N102 이사장실", 248, 136, 14, 18, "left");
+  addRoom(floor1, "n101", "N101 행정실", 248, 172, 14, 24, "left");
+
+  addRoom(floor1, "n105", "N105 접견실", 216, 86, 14, 20, "right");
+  addRoom(floor1, "n107", "N107 회의실", 216, 114, 14, 20, "right");
+  addRoom(floor1, "n1_l3", "1층 N동 당직실/창고", 216, 136, 14, 22, "right");
+
+  addStair(floor1, "N_NORTH", "N동 북측계단", 217, 63, 7, 6);
+  addStair(floor1, "N_MID", "N동 중앙계단", 217, 160, 12, 16);
+
+  // S동 1층 (S101 ~ S108)
+  strokeRect(g1, 263, 110, 97, 38);
+  for (let y = 125; y <= 132; y++) g1[y * SIZE + 263] = EMPTY;
+  addRoom(floor1, "s101", "S101 화학실험실", 276, 132, 22, 15, "top");
+  addRoom(floor1, "s102", "S102 준비실", 299, 132, 12, 15, "top");
+  addRoom(floor1, "s103", "S103 생물실험실", 312, 132, 24, 15, "top");
+  addRoom(floor1, "s104", "S104 프로젝트 실험실", 337, 132, 22, 15, "top");
+  addRoom(floor1, "s1_wc", "1층 S동 화장실", 265, 111, 14, 13, "bottom");
+  addRoom(floor1, "s108", "S108 실험실", 284, 111, 20, 13, "bottom");
+  addRoom(floor1, "s106", "S106 첨단실험연구실", 305, 111, 28, 13, "bottom");
+  addRoom(floor1, "s105", "S105 강의실", 338, 111, 15, 13, "bottom");
+  addRoom(floor1, "s107", "S107 Open Lab", 354, 125, 5, 6, "left");
+  addStair(floor1, "S_EAST", "S동 동측계단", 354, 111, 5, 13);
+
+  // A동 1층 (A101 ~ A108)
+  strokeRect(g1, 263, 175, 97, 38);
+  for (let y = 190; y <= 197; y++) g1[y * SIZE + 263] = EMPTY;
+  addRoom(floor1, "a101", "A101 강의실", 276, 197, 18, 15, "top");
+  addRoom(floor1, "a102", "A102 강의실", 295, 197, 14, 15, "top");
+  addRoom(floor1, "a103", "A103 강의실", 310, 197, 18, 15, "top");
+  addRoom(floor1, "a104", "A104 강의실", 329, 197, 14, 15, "top");
+  addRoom(floor1, "a105", "A105 강의실", 344, 197, 15, 15, "top");
+  addRoom(floor1, "a1_wc", "1층 A동 화장실", 265, 176, 14, 13, "bottom");
+  addRoom(floor1, "a107", "A107 창의융합실", 284, 176, 20, 13, "bottom");
+  addRoom(floor1, "a108", "A108 강의실", 305, 176, 28, 13, "bottom");
+  addRoom(floor1, "a106", "A106 강의실", 338, 176, 15, 13, "bottom");
+  addStair(floor1, "A_EAST", "A동 동측계단", 354, 176, 5, 13);
+
+  // C동 1층 (C101 ~ C105, Galaxy Hall)
+  strokeRect(g1, 95, 168, 120, 47);
+  for (let y = 186; y <= 192; y++) g1[y * SIZE + 215] = EMPTY;
+  addRoom(floor1, "c101", "C101 스마트지원센터", 196, 169, 18, 15, "bottom");
+  addRoom(floor1, "c102", "C102 상담실", 177, 169, 18, 15, "bottom");
+  addRoom(floor1, "c1_wc", "1층 C동 화장실", 158, 169, 18, 15, "bottom");
+  addRoom(floor1, "c103", "C103·C104 Galaxy Hall", 96, 169, 44, 45, "right");
+  addRoom(floor1, "c105", "C105 보건실", 180, 198, 22, 16, "top");
+
+  addStair(floor1, "C_WEST", "C동 서측계단", 142, 169, 7, 10);
+  addStair(floor1, "C_MID", "C동 중앙계단", 150, 169, 7, 10);
+
+  // 1층 외부 시설 (충무관, 대운동장, 인재관)
+  addRoom(floor1, "gym", "충무관 (체육관)", 215, 225, 60, 62, "top");
+  addRoom(floor1, "field", "대운동장 (트랙/구기장)", 108, 250, 84, 160, "top");
+  addRoom(floor1, "dorm", "인재관 (기숙사)", 98, 75, 86, 82, "bottom");
+
+  // ==========================================================================
+  // 2층, 3층, 4층 생성 함수
+  // ==========================================================================
+  function buildUpperMainFloor(floorNum) {
     const f = {
       floor: floorNum,
       grid: makeGrid(),
       zones: [],
       stairs: [],
-      images: [
-        {
-          id: `img_plan_f${floorNum}`,
-          name: `${floorNum}층 피난대피도`,
-          src: planImgSrc,
-          x: 68,
-          y: 35,
-          width: 305,
-          height: 215,
-          opacity: 0.45
-        }
-      ]
+      images: []
     };
     const g = f.grid;
-    const prefix = String(floorNum);
+    const p = String(floorNum);
 
-    // 1. N동 (행정동)
+    // 1. N동
     strokeRect(g, 215, 70, 48, 135);
     strokeRect(g, 215, 52, 48, 19);
     g[70 * SIZE + 238] = EMPTY; g[70 * SIZE + 239] = EMPTY;
-
     fillRect(g, 234, 92, 10, 14, WALL);
     fillRect(g, 234, 120, 10, 18, WALL);
     fillRect(g, 234, 152, 10, 18, WALL);
@@ -206,12 +252,18 @@ const SAVED_MAP_DATA = (function () {
     addRoom(f, "n_south", `${floorNum}층 다산관(남쪽홀)`, 216, 53, 46, 17, "bottom");
 
     // N동 서측(오른쪽 열)
-    addRoom(f, "n_r1", `N${prefix}06 강의실`, 248, 72, 14, 16, "left");
-    addRoom(f, "n_r2", `N${prefix}05 교육과정센터`, 248, 90, 14, 18, "left");
-    addRoom(f, "n_r3", `N${prefix}04 교무실`, 248, 110, 14, 22, "left");
-    addRoom(f, "n_r4", `N${prefix}03 세미나실`, 248, 144, 14, 15, "left");
-    addRoom(f, "n_r5", `N${prefix}02 진로연구부`, 248, 160, 14, 15, "left");
-    addRoom(f, "n_r6", `N${prefix}01 두리실(상담실)`, 248, 176, 14, 18, "left");
+    const nNames = {
+      2: ["N206 강의실", "N205 교육과정센터", "N204 교무실", "N203 세미나실", "N202 진로연구부", "N201 두리실(상담실)"],
+      3: ["N306 해외진학상담실", "N305 교무운영부·교감실", "N304 빈 강의실", "N303 학사지원팀", "N302 연구실", "N301 연구실"],
+      4: ["N406 강의실", "N405 교무실", "N404 강의실", "N403 세미나실", "N402 연구실", "N401 상담실"]
+    }[floorNum];
+
+    addRoom(f, `n${p}06`, nNames[0], 248, 72, 14, 16, "left");
+    addRoom(f, `n${p}05`, nNames[1], 248, 90, 14, 18, "left");
+    addRoom(f, `n${p}04`, nNames[2], 248, 110, 14, 22, "left");
+    addRoom(f, `n${p}03`, nNames[3], 248, 144, 14, 15, "left");
+    addRoom(f, `n${p}02`, nNames[4], 248, 160, 14, 15, "left");
+    addRoom(f, `n${p}01`, nNames[5], 248, 176, 14, 18, "left");
 
     // N동 동측(왼쪽 열)
     addRoom(f, "n_l1", `${floorNum}층 N동 창고`, 216, 72, 14, 14, "right");
@@ -224,54 +276,86 @@ const SAVED_MAP_DATA = (function () {
     addStair(f, "N_NORTH", "N동 북측계단", 217, 63, 7, 6);
     addStair(f, "N_MID", "N동 중앙계단", 217, 134, 8, 8);
 
-    // 2. S동 (이과동, 오른쪽 상단)
+    // 2. S동 (오른쪽 상단)
     strokeRect(g, 263, 110, 97, 38);
     for (let y = 125; y <= 132; y++) g[y * SIZE + 263] = EMPTY;
 
-    addRoom(f, "s_1", `S${prefix}01 물리실험실`, 276, 132, 22, 15, "top");
-    addRoom(f, "s_2", `S${prefix}02 실험준비실`, 299, 132, 12, 15, "top");
-    addRoom(f, "s_3", `S${prefix}03 IT공학실`, 312, 132, 24, 15, "top");
-    addRoom(f, "s_4", `S${prefix}04 화학·생명실험실`, 337, 132, 22, 15, "top");
-
-    addRoom(f, "s_wc", `${floorNum}층 S동 화장실`, 265, 111, 14, 13, "bottom");
-    addRoom(f, "s_6", `S${prefix}06 강의실`, 284, 111, 20, 13, "bottom");
-    addRoom(f, "s_7", floorNum === 2 ? "S207 (S200) 강의실" : `S${prefix}07 강의실`, 305, 111, 28, 13, "bottom");
-    addRoom(f, "s_5", `S${prefix}05 강의실`, 338, 111, 15, 13, "bottom");
-
+    if (floorNum === 2) {
+      addRoom(f, "s201", "S201 물리실험실", 276, 132, 22, 15, "top");
+      addRoom(f, "s202", "S202 실험준비실", 299, 132, 12, 15, "top");
+      addRoom(f, "s203", "S203 IT공학실", 312, 132, 24, 15, "top");
+      addRoom(f, "s204", "S204 화학·생명실험실", 337, 132, 22, 15, "top");
+      addRoom(f, "s2_wc", "2층 S동 화장실", 265, 111, 14, 13, "bottom");
+      addRoom(f, "s206", "S206 강의실", 284, 111, 20, 13, "bottom");
+      addRoom(f, "s207", "S207 (S200) 강의실", 305, 111, 28, 13, "bottom");
+      addRoom(f, "s205", "S205 강의실", 338, 111, 15, 13, "bottom");
+    } else if (floorNum === 3) {
+      addRoom(f, "s301", "S301 강의실", 276, 132, 14, 15, "top");
+      addRoom(f, "s302", "S302 강의실", 291, 132, 14, 15, "top");
+      addRoom(f, "s303", "S303 교육과정부", 306, 132, 14, 15, "top");
+      addRoom(f, "s304", "S304·S305 진로진학부", 321, 132, 18, 15, "top");
+      addRoom(f, "s306", "S306 강의실", 340, 132, 10, 15, "top");
+      addRoom(f, "s307", "S307 빈 강의실", 351, 132, 8, 15, "top");
+      addRoom(f, "s3_wc", "3층 S동 화장실", 265, 111, 14, 13, "bottom");
+      addRoom(f, "s310", "S310 강의실", 284, 111, 20, 13, "bottom");
+      addRoom(f, "s309", "S309 Tech & Art Lab", 305, 111, 28, 13, "bottom");
+      addRoom(f, "s308", "S308 강의실", 338, 111, 15, 13, "bottom");
+    } else {
+      addRoom(f, "s401", "S401 강의실", 276, 132, 20, 15, "top");
+      addRoom(f, "s402", "S402 강의실", 297, 132, 20, 15, "top");
+      addRoom(f, "s403", "S403·S405 학과 연구실", 318, 132, 22, 15, "top");
+      addRoom(f, "s406", "S406 강의실", 341, 132, 18, 15, "top");
+      addRoom(f, "s4_wc", "4층 S동 화장실", 265, 111, 14, 13, "bottom");
+      addRoom(f, "s409", "S409 강의실", 284, 111, 20, 13, "bottom");
+      addRoom(f, "s408", "S408 강의실", 305, 111, 28, 13, "bottom");
+      addRoom(f, "s407", "S407 강의실", 338, 111, 15, 13, "bottom");
+    }
     addStair(f, "S_EAST", "S동 동측계단", 354, 111, 5, 13);
 
-    // 3. A동 (문과동, 오른쪽 하단)
+    // 3. A동 (오른쪽 하단)
     strokeRect(g, 263, 175, 97, 38);
     for (let y = 190; y <= 197; y++) g[y * SIZE + 263] = EMPTY;
 
-    addRoom(f, "a_1", `A${prefix}01 강의실`, 276, 197, 18, 15, "top");
-    addRoom(f, "a_2", `A${prefix}02 강의실`, 295, 197, 14, 15, "top");
-    addRoom(f, "a_3", `A${prefix}03 국어과연구실`, 310, 197, 18, 15, "top");
-    addRoom(f, "a_4", `A${prefix}04 강의실`, 329, 197, 14, 15, "top");
-    addRoom(f, "a_5", `A${prefix}05 강의실`, 344, 197, 15, 15, "top");
+    const aLabels = {
+      2: ["A201 강의실", "A202 강의실", "A203 강의실", "A204 강의실", "A205 강의실", "A207 강의실", "A208 강의실", "A206 강의실"],
+      3: ["A301 강의실", "A302 강의실", "A303 국제교육부", "A304 Learning Center", "A305 IB Center", "A307 강의실", "A308 강의실", "A306 강의실"],
+      4: ["A401 강의실", "A402 강의실", "A403 강의실", "A404 강의실", "A405 강의실", "A407 프로젝트룸", "A408 강의실", "A406 강의실"]
+    }[floorNum];
 
-    addRoom(f, "a_wc", `${floorNum}층 A동 화장실`, 265, 176, 14, 13, "bottom");
-    addRoom(f, "a_7", `A${prefix}07 강의실`, 284, 176, 20, 13, "bottom");
-    addRoom(f, "a_8", `A${prefix}08 강의실`, 305, 176, 28, 13, "bottom");
-    addRoom(f, "a_6", `A${prefix}06 강의실`, 338, 176, 15, 13, "bottom");
+    addRoom(f, `a${p}01`, aLabels[0], 276, 197, 18, 15, "top");
+    addRoom(f, `a${p}02`, aLabels[1], 295, 197, 14, 15, "top");
+    addRoom(f, `a${p}03`, aLabels[2], 310, 197, 18, 15, "top");
+    addRoom(f, `a${p}04`, aLabels[3], 329, 197, 14, 15, "top");
+    addRoom(f, `a${p}05`, aLabels[4], 344, 197, 15, 15, "top");
+
+    addRoom(f, `a${p}_wc`, `${floorNum}층 A동 화장실`, 265, 176, 14, 13, "bottom");
+    addRoom(f, `a${p}07`, aLabels[5], 284, 176, 20, 13, "bottom");
+    addRoom(f, `a${p}08`, aLabels[6], 305, 176, 28, 13, "bottom");
+    addRoom(f, `a${p}06`, aLabels[7], 338, 176, 15, 13, "bottom");
 
     addStair(f, "A_EAST", "A동 동측계단", 354, 176, 5, 13);
 
-    // 4. C동 (특별교과동, 왼쪽)
+    // 4. C동 (왼쪽)
     strokeRect(g, 95, 168, 120, 47);
     for (let y = 186; y <= 192; y++) g[y * SIZE + 215] = EMPTY;
 
-    addRoom(f, "c_1", `C${prefix}01 3학년어학부교무실`, 178, 169, 16, 15, "bottom");
-    addRoom(f, "c_2", `C${prefix}02 강의실`, 161, 169, 16, 15, "bottom");
-    addRoom(f, "c_wc", `${floorNum}층 C동 화장실`, 146, 169, 14, 15, "bottom");
-    addRoom(f, "c_3", `C${prefix}03 강의실`, 114, 169, 24, 17, "bottom");
-    addRoom(f, "c_4", `C${prefix}04 강의실`, 96, 169, 17, 28, "right");
+    const cLabels = {
+      2: ["C201 3학년어학부교무실", "C202 강의실", "C203 강의실", "C204 강의실", "C205 강의실", "C206 강의실", "C207 강의실", "C208 3학년문과반교무실", "C209 강의실"],
+      3: ["C301·C302 2학년부", "C302 강의실", "C303~C305 Study Hall II", "C304 Study Hall", "C305 Study Hall", "C306 강의실", "C307 강의실", "C308 2학년부 상담실", "C309 강의실"],
+      4: ["C401 1학년부교무실", "C402 강의실", "C403 강의실", "C404 강의실", "C405 강의실", "C406 강의실", "C407 강의실", "C408 강의실", "C409 강의실"]
+    }[floorNum];
 
-    addRoom(f, "c_5", `C${prefix}05 강의실`, 108, 198, 28, 16, "top");
-    addRoom(f, "c_6", `C${prefix}06 강의실`, 137, 198, 16, 16, "top");
-    addRoom(f, "c_7", `C${prefix}07 강의실`, 154, 198, 14, 16, "top");
-    addRoom(f, "c_8", `C${prefix}08 3학년문과반교무실`, 169, 198, 18, 16, "top");
-    addRoom(f, "c_9", `C${prefix}09 강의실`, 188, 198, 16, 16, "top");
+    addRoom(f, `c${p}01`, cLabels[0], 178, 169, 16, 15, "bottom");
+    addRoom(f, `c${p}02`, cLabels[1], 161, 169, 16, 15, "bottom");
+    addRoom(f, `c${p}_wc`, `${floorNum}층 C동 화장실`, 146, 169, 14, 15, "bottom");
+    addRoom(f, `c${p}03`, cLabels[2], 114, 169, 24, 17, "bottom");
+    addRoom(f, `c${p}04`, cLabels[3], 96, 169, 17, 28, "right");
+
+    addRoom(f, `c${p}05`, cLabels[4], 108, 198, 28, 16, "top");
+    addRoom(f, `c${p}06`, cLabels[5], 137, 198, 16, 16, "top");
+    addRoom(f, `c${p}07`, cLabels[6], 154, 198, 14, 16, "top");
+    addRoom(f, `c${p}08`, cLabels[7], 169, 198, 18, 16, "top");
+    addRoom(f, `c${p}09`, cLabels[8], 188, 198, 16, 16, "top");
 
     addStair(f, "C_WEST", "C동 서측계단", 114, 161, 8, 7);
     addStair(f, "C_MID", "C동 중앙계단", 139, 169, 6, 12);
@@ -279,45 +363,19 @@ const SAVED_MAP_DATA = (function () {
     return f;
   }
 
-  // 1층 (본관 + 충무관 + 대운동장 + 인재관)
-  const floor1 = buildStandardMainBuilding(1);
-  floor1.images.unshift({
-    id: "img_campus_f1",
-    name: "캠퍼스 전체 안내도 (1층 외부시설)",
-    src: "./KakaoTalk_20261128_214224409.jpg",
-    x: 65,
-    y: 25,
-    width: 315,
-    height: 440,
-    opacity: 0.35
-  });
-  addRoom(floor1, "gym", "충무관 (체육관)", 215, 225, 60, 62, "top");
-  addRoom(floor1, "field", "대운동장 (트랙/구기장)", 108, 250, 84, 160, "top");
-  addRoom(floor1, "dorm", "인재관 (기숙사)", 98, 75, 86, 82, "bottom");
+  const floor2 = buildUpperMainFloor(2);
+  const floor3 = buildUpperMainFloor(3);
+  const floor4 = buildUpperMainFloor(4);
 
-  // 2층, 3층, 4층
-  const floor2 = buildStandardMainBuilding(2);
-  const floor3 = buildStandardMainBuilding(3);
-  const floor4 = buildStandardMainBuilding(4);
-
-  // 5층
+  // ==========================================================================
+  // 5층 : N동 5층 + A·S·C동 4층 옥상
+  // ==========================================================================
   const floor5 = {
     floor: 5,
     grid: makeGrid(),
     zones: [],
     stairs: [],
-    images: [
-      {
-        id: "img_plan_f5",
-        name: "5층 피난대피도",
-        src: "./KakaoTalk_20261128_214224409_02.jpg",
-        x: 68,
-        y: 35,
-        width: 305,
-        height: 215,
-        opacity: 0.45
-      }
-    ]
+    images: []
   };
   const g5 = floor5.grid;
   strokeRect(g5, 215, 70, 48, 135);
@@ -374,45 +432,134 @@ const SAVED_MAP_DATA = (function () {
   }
 
   // ==========================================================================
-  // 선생님 명단 자동 생성 및 지하(B1)·2층 교실별 담당 선생님 연결
+  // 전 층(지하1층 ~ 4층) 교실별 선생님 성함 및 소속 매핑 (C401 1학년부 확정 명단 반영)
   // ==========================================================================
   const roomAssignments = [
-    // 지하 (0층)
+    // ── 지하 1층 (0층) ──
     { zoneId: "nb01_f0", org: "지하 실습실", names: ["이대석", "김원우"] },
     { zoneId: "nb02_f0", org: "지하 실습실", names: ["박연서", "최승아"] },
     { zoneId: "nb03_f0", org: "지하 실습실", names: ["이대석", "김원우"] },
     { zoneId: "nb04_f0", org: "지하 실습실", names: ["이대석", "김원우"] },
 
-    // 2층 A동
-    { zoneId: "a_1_f2", org: "A동 2층", names: ["김도훈", "Eric"] },
-    { zoneId: "a_2_f2", org: "A동 2층", names: ["강면희", "김혜민", "Eric"] },
-    { zoneId: "a_8_f2", org: "A동 2층", names: ["맹사랑", "최연주", "구동현", "문성재"] },
-    { zoneId: "a_3_f2", org: "A동 2층", names: ["권용근", "김지민"] },
-    { zoneId: "a_4_f2", org: "A동 2층", names: ["강현석", "박성태", "최승아"] },
-    { zoneId: "a_5_f2", org: "A동 2층", names: ["진요한", "김나현", "김영경"] },
-    { zoneId: "a_6_f2", org: "A동 2층", names: ["정소희", "정다은", "진요한", "구동현"] },
+    // ── 1층 ──
+    { zoneId: "c105_f1", org: "보건실", names: ["서진이", "권규리"] },
+    { zoneId: "n101_f1", org: "행정실", names: ["김재성", "이형빈", "한동탁", "이호빈", "임지영", "최준영", "정현진"] },
+    { zoneId: "n103_f1", org: "법인사무국", names: ["이진수", "김희준", "박민준", "이진아"] },
+    { zoneId: "n104_f1", org: "과학기술과 사무실", names: ["박기석", "홍승민", "박희선"] },
+    { zoneId: "s101_f1", org: "화학실험실", names: ["김준겸", "도혜진"] },
+    { zoneId: "s102_f1", org: "S동 준비실", names: ["홍권능", "이수진"] },
+    { zoneId: "s103_f1", org: "생물실험실", names: ["신도경", "박준원"] },
+    { zoneId: "s104_f1", org: "프로젝트 실험실", names: ["강현석", "최승아"] },
+    { zoneId: "s105_f1", org: "S동 1층", names: ["강현석", "김태현", "홍권능"] },
+    { zoneId: "s106_f1", org: "첨단실험연구실", names: ["이인호", "홍주연"] },
+    { zoneId: "s107_f1", org: "Open Lab", names: ["이성일", "박준원"] },
+    { zoneId: "s108_f1", org: "S동 1층", names: ["김태현", "박기석", "박준원", "홍권능", "박주현"] },
+    { zoneId: "a101_f1", org: "A동 1층", names: ["정다은", "최연주", "최혜림"] },
+    { zoneId: "a102_f1", org: "A동 1층", names: ["김지민", "최연주", "권일홍", "권용근", "김남수", "최혜림"] },
+    { zoneId: "a103_f1", org: "A동 1층", names: ["한재호", "박숙녀"] },
+    { zoneId: "a104_f1", org: "A동 1층", names: ["성진희", "박연서"] },
+    { zoneId: "a105_f1", org: "A동 1층", names: ["박숙녀", "김지아"] },
+    { zoneId: "a106_f1", org: "A동 1층", names: ["권용근", "최혜림", "권일홍", "엄선혜"] },
+    { zoneId: "a108_f1", org: "A동 1층", names: ["권용근", "서아진", "김지민", "정연영"] },
 
-    // 2층 S동 (200번은 S207 위치에 매핑)
-    { zoneId: "s_1_f2", org: "S동 2층", names: ["박성태", "신수지"] },
-    { zoneId: "s_2_f2", org: "S동 2층", names: ["김민철", "윤용철"] },
-    { zoneId: "s_7_f2", org: "S동 2층", names: ["한정민", "양병문", "김민철", "박준원", "이정석", "윤용철"] },
-    { zoneId: "s_3_f2", org: "S동 2층", names: ["이정석", "윤용철"] },
-    { zoneId: "s_6_f2", org: "S동 2층", names: ["이근산", "박성태"] },
-    { zoneId: "s_4_f2", org: "S동 2층", names: ["김동현", "신수지"] },
-    { zoneId: "s_5_f2", org: "S동 2층", names: ["김민철", "이수진", "한정민", "김진호"] },
+    // ── 2층 ──
+    { zoneId: "a201_f2", org: "A동 2층", names: ["김도훈", "Eric"] },
+    { zoneId: "a202_f2", org: "A동 2층", names: ["강면희", "김혜민", "Eric"] },
+    { zoneId: "a208_f2", org: "A동 2층", names: ["맹사랑", "최연주", "구동현", "문성재"] },
+    { zoneId: "a203_f2", org: "A동 2층", names: ["권용근", "김지민"] },
+    { zoneId: "a204_f2", org: "A동 2층", names: ["강현석", "박성태", "최승아"] },
+    { zoneId: "a205_f2", org: "A동 2층", names: ["진요한", "김나현", "김영경"] },
+    { zoneId: "a206_f2", org: "A동 2층", names: ["정소희", "정다은", "진요한", "구동현"] },
+    { zoneId: "a207_f2", org: "A동 2층", names: ["Chris"] },
 
-    // 2층 N동
-    { zoneId: "n_r6_f2", org: "N동 2층", names: ["김나경", "김상일", "정재은"] },
-    { zoneId: "n_r5_f2", org: "N동 2층", names: ["강현석", "김원우", "이준현", "임채호", "임원하", "박한비"] },
-    { zoneId: "n_r3_f2", org: "N동 2층", names: ["공순택"] },
-    { zoneId: "n_r2_f2", org: "N동 2층", names: ["정소희", "양병문", "김진호", "엄선혜", "이수진", "이성일", "문성재", "성진희", "김건희", "민수정"] }
+    { zoneId: "c201_f2", org: "3학년어학부교무실", names: ["이정석", "김솔", "박숙녀", "김지아", "김준겸", "신도경", "장경준", "윤용철", "최혜림", "김민철", "최민식", "서아진", "김남수", "진요한"] },
+    { zoneId: "c207_f2", org: "C동 2층", names: ["박세현", "장경준", "김시경"] },
+    { zoneId: "c206_f2", org: "C동 2층", names: ["정소희", "정다은", "장경준", "김준겸"] },
+    { zoneId: "c209_f2", org: "C동 2층", names: ["김시경", "장경준", "육종우"] },
+
+    { zoneId: "s201_f2", org: "S동 2층", names: ["박성태", "신수지"] },
+    { zoneId: "s202_f2", org: "S동 2층", names: ["김민철", "윤용철"] },
+    { zoneId: "s207_f2", org: "S동 2층", names: ["한정민", "양병문", "김민철", "박준원", "이정석", "윤용철"] },
+    { zoneId: "s203_f2", org: "S동 2층", names: ["이정석", "윤용철"] },
+    { zoneId: "s206_f2", org: "S동 2층", names: ["이근산", "박성태"] },
+    { zoneId: "s204_f2", org: "S동 2층", names: ["김동현", "신수지"] },
+    { zoneId: "s205_f2", org: "S동 2층", names: ["김민철", "이수진", "한정민", "김진호"] },
+
+    { zoneId: "n201_f2", org: "N동 2층", names: ["김나경", "김상일", "정재은"] },
+    { zoneId: "n202_f2", org: "N동 2층", names: ["강현석", "김원우", "이준현", "임채호", "임원하", "박한비"] },
+    { zoneId: "n204_f2", org: "N동 2층", names: ["공순택"] },
+    { zoneId: "n205_f2", org: "N동 2층", names: ["정소희", "양병문", "김진호", "엄선혜", "이수진", "이성일", "문성재", "성진희", "김건희", "민수정"] },
+
+    // ── 3층 ──
+    { zoneId: "c301_f3", org: "2학년부", names: ["한재호", "윤보희", "정다은", "구상효", "맹사랑", "김도훈", "박성태", "김나현", "강명희", "육종우", "양하늘", "전호영", "김동현"] },
+    { zoneId: "c306_f3", org: "C동 3층", names: ["정다은", "도혜진", "이근산"] },
+    { zoneId: "c307_f3", org: "C동 3층", names: ["김준겸", "김동현", "권용근", "한정민"] },
+    { zoneId: "c309_f3", org: "C동 3층", names: ["구동현", "윤인하", "한정민"] },
+
+    { zoneId: "n301_f3", org: "N동 3층", names: ["김지민", "이인호", "김동현"] },
+    { zoneId: "n302_f3", org: "N동 3층", names: ["고성민", "김지민"] },
+    { zoneId: "n303_f3", org: "학사지원팀", names: ["김신기", "김종규", "이건우", "김지애", "조민경"] },
+    { zoneId: "n305_f3", org: "교무운영부·교감실", names: ["임국진", "홍다은", "고재령", "이정호", "이지은", "김영경", "유정인", "홍권능", "강하빈", "서률지", "방주희", "최승아", "박정규"] },
+    { zoneId: "n306_f3", org: "해외진학상담실", names: ["김태식"] },
+
+    { zoneId: "s301_f3", org: "S동 3층", names: ["한정민", "이창훈", "박연서"] },
+    { zoneId: "s302_f3", org: "S동 3층", names: ["한정민", "최부근", "이상미"] },
+    { zoneId: "s303_f3", org: "교육과정부", names: ["손병희", "한정민", "이효정", "홍주연", "김정규", "이근산", "이창훈", "강현수"] },
+    { zoneId: "s304_f3", org: "진로진학부", names: ["권일홍", "김지민", "박영국", "이상미", "박준원", "신수지", "조현정"] },
+    { zoneId: "s306_f3", org: "S동 3층", names: ["김정규", "구상효"] },
+    { zoneId: "s308_f3", org: "S동 3층", names: ["한재호", "최민식"] },
+    { zoneId: "s309_f3", org: "Tech & Art Lab", names: ["김원우", "이근산"] },
+    { zoneId: "s310_f3", org: "S동 3층", names: ["윤보희"] },
+
+    { zoneId: "a301_f3", org: "A동 3층", names: ["김수빈", "이언지", "배종현", "김영경", "문성재", "이근산"] },
+    { zoneId: "a302_f3", org: "A동 3층", names: ["강하빈", "이성일", "김수빈", "황유진", "김영경"] },
+    { zoneId: "a303_f3", org: "국제교육부", names: ["최연주", "Eric", "김혜민", "이인호"] },
+    { zoneId: "a305_f3", org: "IB Center", names: ["Chris", "권용근", "고성민"] },
+    { zoneId: "a306_f3", org: "A동 3층", names: ["한정민", "손병희", "박성태"] },
+    { zoneId: "a307_f3", org: "A동 3층", names: ["김수빈", "홍주연", "강명희", "유정인", "Eric"] },
+    { zoneId: "a308_f3", org: "A동 3층", names: ["김수빈", "홍주연", "임국진", "임원하", "문성재"] },
+
+    // ── 4층 ──
+    { zoneId: "c401_f4", org: "1학년부교무실", names: ["김중일", "정연영", "윤인하", "홍정훈", "배대환", "배종현", "황유진", "김현아", "도혜진", "김수연", "박연서", "이언지"] },
+    { zoneId: "c409_f4", org: "C동 4층", names: ["임국진", "김수연", "장경준"] },
+    { zoneId: "c407_f4", org: "C동 4층", names: ["김현아", "마키코"] },
+    { zoneId: "c406_f4", org: "C동 4층", names: ["이정석", "하수빈"] },
+
+    { zoneId: "s401_f4", org: "S동 4층", names: ["배대환", "이효정", "박연서"] },
+    { zoneId: "s402_f4", org: "S동 4층", names: ["이현경", "이상미", "한정민", "김수빈", "박준원"] },
+    { zoneId: "s409_f4", org: "S동 4층", names: ["이효정", "신수지"] },
+    { zoneId: "s408_f4", org: "S동 4층", names: ["이효정"] },
+    { zoneId: "s407_f4", org: "S동 4층", names: ["이효정", "홍주연", "이정호"] },
+    { zoneId: "s406_f4", org: "S동 4층", names: ["구상효", "최종민"] },
+    { zoneId: "s403_f4", org: "학과 연구실", names: ["김시경", "김수빈", "최종민", "이호정", "최부근", "이현경", "박세현", "구동현", "이설", "박주현", "김태현", "정수빈"] },
+
+    { zoneId: "a401_f4", org: "A동 4층", names: ["홍정훈", "임원하", "김중일", "유정인", "김수빈", "신도경"] },
+    { zoneId: "a402_f4", org: "A동 4층", names: ["정연영", "김수빈", "황유진", "유정인", "성진희", "홍주연"] },
+    { zoneId: "a403_f4", org: "A동 4층", names: ["정연영", "이언지", "김중일", "이근산", "신도경"] },
+    { zoneId: "a404_f4", org: "A동 4층", names: ["강하빈", "이성일", "이언지"] },
+    { zoneId: "a405_f4", org: "A동 4층", names: ["이언지", "김혜민", "홍정훈", "이수진"] },
+    { zoneId: "a406_f4", org: "A동 4층", names: ["홍다은"] },
+    { zoneId: "a407_f4", org: "외국어과 프로젝트룸", names: ["김태식"] },
+    { zoneId: "a408_f4", org: "A동 4층", names: ["배종현", "신수지", "정연영", "유정인", "강하빈"] }
   ];
+
+  const subjectHint = {
+    "강하빈": "외국어과", "김수빈": "국어과", "김중일": "외국어과", "김태식": "외국어과",
+    "김혜민": "외국어과", "배종현": "수학과", "성진희": "사회과", "신도경": "과학기술과",
+    "신수지": "과학기술과", "유정인": "외국어과", "이근산": "과학기술과", "이성일": "과학기술과",
+    "이수진": "과학기술과", "이언지": "국어과", "임원하": "사회과", "정연영": "국어과",
+    "홍다은": "사회과", "홍정훈": "사회과", "홍주연": "과학기술과", "황유진": "수학과",
+    "김시경": "국어과", "최종민": "수학과", "이호정": "수학과", "최부근": "영어과",
+    "이현경": "영어과", "박세현": "일반사회", "구동현": "일반사회", "이설": "체육과",
+    "박주현": "체육과", "김태현": "화학과", "정수빈": "행정실무사",
+    "윤인하": "역사과", "배대환": "수학과", "김현아": "일본어과", "도혜진": "화학과",
+    "김수연": "역사과", "박연서": "가정과"
+  };
 
   const teacherMap = new Map();
   let tSeq = 1;
 
   roomAssignments.forEach(item => {
-    // 해당 영역 찾기
     let targetZone = null;
     for (const fObj of allFloors) {
       const found = fObj.zones.find(z => z.id === item.zoneId);
@@ -421,10 +568,11 @@ const SAVED_MAP_DATA = (function () {
 
     item.names.forEach(tName => {
       if (!teacherMap.has(tName)) {
+        const dept = subjectHint[tName] ? `${subjectHint[tName]} / ${item.org}` : item.org;
         teacherMap.set(tName, {
           id: `t_${tSeq++}`,
           name: tName,
-          org: item.org,
+          org: dept,
           officeZoneId: targetZone ? targetZone.id : null
         });
       }
@@ -445,7 +593,7 @@ const SAVED_MAP_DATA = (function () {
       rleGrid: encodeRLE(fObj.grid),
       zones: fObj.zones,
       stairs: fObj.stairs,
-      images: fObj.images
+      images: []
     };
   });
 
